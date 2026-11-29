@@ -73,6 +73,7 @@ export default function MobileOtpAuth({
   const [selectedBranch, setSelectedBranch] = useState('');
   const [customBranch, setCustomBranch] = useState('');
   const [channel, setChannel] = useState<'WHATSAPP' | 'SMS'>('WHATSAPP');
+  const [otpSendFailedChannel, setOtpSendFailedChannel] = useState<'WHATSAPP' | 'SMS' | null>(null);
   const [isExistingUser, setIsExistingUser] = useState<boolean | null>(null);
 
   // Timer & Resend state
@@ -199,6 +200,17 @@ export default function MobileOtpAuth({
         channel: targetChannel,
       }).unwrap();
 
+      if (res?.success === false) {
+        const msg =
+          res?.message ||
+          'We could not send the code right now. Try SMS or password login, or contact support.';
+        setOtpSendFailedChannel(targetChannel);
+        setErrorMsg(msg);
+        if (onError) onError(res);
+        return;
+      }
+
+      setOtpSendFailedChannel(null);
       setIsExistingUser(!!res.exists);
       if (res.exists && res.user?.name) {
         setName(res.user.name);
@@ -220,6 +232,7 @@ export default function MobileOtpAuth({
       }, 200);
     } catch (err: any) {
       const msg = err?.data?.message || err?.message || 'Failed to send verification code. Please try again.';
+      setOtpSendFailedChannel(targetChannel);
       setErrorMsg(msg);
       if (onError) onError(err);
     }
@@ -348,9 +361,31 @@ export default function MobileOtpAuth({
 
       {/* Alert Error */}
       {errorMsg && (
-        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium flex items-center gap-2 animate-in fade-in duration-150">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{errorMsg}</span>
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium space-y-2 animate-in fade-in duration-150">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+          {otpSendFailedChannel && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleRequestOtp(otpSendFailedChannel)}
+                disabled={isSendingOtp}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRequestOtp('SMS')}
+                disabled={isSendingOtp}
+                className="px-3 py-1.5 rounded-lg border border-rose-500/30 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Send code by SMS instead
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -424,7 +459,9 @@ export default function MobileOtpAuth({
                 <MessageCircle className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <span className="text-[10px] text-zinc-500 block">Sent to WhatsApp</span>
+                <span className="text-[10px] text-zinc-500 block">
+                  {channel === 'WHATSAPP' ? 'Sent to WhatsApp' : 'Sent via SMS'}
+                </span>
                 <span className="font-mono font-bold text-zinc-900 dark:text-white truncate block">
                   +91 {phone}
                 </span>
@@ -492,7 +529,7 @@ export default function MobileOtpAuth({
           </button>
 
           {/* Resend Controls */}
-          <div className="flex items-center justify-center text-xs pt-1 border-t border-zinc-100 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs pt-1 border-t border-zinc-100 dark:border-zinc-800">
             {countdown > 0 ? (
               <span className="text-[11px] text-zinc-400 font-mono">
                 Resend code in {countdown}s
@@ -500,12 +537,24 @@ export default function MobileOtpAuth({
             ) : (
               <button
                 type="button"
-                onClick={() => handleRequestOtp('WHATSAPP')}
+                onClick={() => handleRequestOtp(channel)}
                 disabled={isSendingOtp}
                 className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" />
-                <span>Resend code on WhatsApp</span>
+                <span>
+                  {channel === 'WHATSAPP' ? 'Resend code on WhatsApp' : 'Resend code via SMS'}
+                </span>
+              </button>
+            )}
+            {channel === 'WHATSAPP' && (
+              <button
+                type="button"
+                onClick={() => handleRequestOtp('SMS')}
+                disabled={isSendingOtp}
+                className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              >
+                Send code by SMS instead
               </button>
             )}
           </div>
