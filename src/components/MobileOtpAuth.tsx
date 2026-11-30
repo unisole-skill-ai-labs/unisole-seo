@@ -226,7 +226,13 @@ export default function MobileOtpAuth({
 
       completeAuth(res);
     } catch (err: any) {
-      const msg = err?.data?.error || err?.data?.message || err?.message || 'Invalid phone number or password';
+      const msg =
+        err?.status === 401 && err?.data?.code !== 'TEMP_PASSWORD_EXPIRED'
+          ? 'Wrong phone number or password. You can also log in with the code, or ask your coordinator for a password.'
+          : err?.data?.error ||
+            err?.data?.message ||
+            err?.message ||
+            'Wrong phone number or password. You can also log in with the code, or ask your coordinator for a password.';
       setErrorMsg(msg);
       if (onError) onError(err);
     }
