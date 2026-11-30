@@ -91,6 +91,24 @@ export const apiSlice = createApi({
       query: () => '/api/auth/me',
       providesTags: ['User'],
     }),
+    getAuthMethods: builder.query<{ otpEnabled: boolean; passwordLoginEnabled: boolean }, void>({
+      query: () => '/api/auth/methods',
+    }),
+    passwordLogin: builder.mutation({
+      query: (body: { phone: string; password: string }) => ({
+        url: '/api/auth/password-login',
+        method: 'POST',
+        body,
+      }),
+    }),
+    changePassword: builder.mutation({
+      query: ({ token, ...body }: { currentPassword?: string; newPassword: string; token?: string }) => ({
+        url: '/api/auth/change-password',
+        method: 'POST',
+        body,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      }),
+    }),
     getOrders: builder.query({
       query: () => '/api/orders',
       providesTags: ['Order'],
@@ -247,4 +265,7 @@ export const {
   useVerifyWorkshopPaymentMutation,
   useGetWorkshopQrQuery,
   useValidateCouponMutation,
+  useGetAuthMethodsQuery,
+  usePasswordLoginMutation,
+  useChangePasswordMutation,
 } = apiSlice;
