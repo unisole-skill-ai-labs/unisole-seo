@@ -39,7 +39,7 @@ const baseQueryWithReauth = async (args: any, api: any, extraOptions: any) => {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['User', 'Order', 'College', 'Branch', 'IaptRegistration', 'WorkshopRegistration'],
+  tagTypes: ['User', 'Order', 'College', 'Branch', 'IaptRegistration', 'WorkshopRegistration', 'InternshipRegistration'],
   endpoints: (builder) => ({
     checkUser: builder.mutation({
       query: (body) => ({
@@ -239,6 +239,64 @@ export const apiSlice = createApi({
     getPublicPathways: builder.query<any[], void>({
       query: () => '/api/public/pathways',
     }),
+    getInternshipOptions: builder.query<{
+      colleges: Array<{ id: string; name: string; shortName?: string | null }>;
+      programs: Array<{
+        id: string;
+        code: string;
+        name: string;
+        sortOrder: number;
+        streams: Array<{ id: string; name: string; sortOrder: number }>;
+      }>;
+      yearOptions: Array<{ value: number; label: string }>;
+    }, void>({
+      query: () => '/api/internship/options',
+    }),
+    getMyInternshipRegistration: builder.query<{
+      registration: {
+        id: string;
+        userId: string;
+        collegeId: string | null;
+        collegeName: string;
+        programId: string | null;
+        programName: string;
+        streamId: string | null;
+        streamName: string | null;
+        yearOfStudy: number;
+        createdAt: string;
+        updatedAt: string;
+      } | null;
+      prefill: {
+        name: string;
+        phone: string;
+        collegeId: string | null;
+        collegeName: string;
+        programId: string | null;
+        streamId: string | null;
+        yearOfStudy: number | null;
+        legacyBranch: string;
+      };
+    }, void>({
+      query: () => '/api/internship/my-registration',
+      providesTags: ['InternshipRegistration'],
+    }),
+    registerInternship: builder.mutation<{ registration: any }, {
+      studentName?: string;
+      collegeId?: string | null;
+      collegeName?: string | null;
+      programId?: string | null;
+      programName?: string | null;
+      streamId?: string | null;
+      streamName?: string | null;
+      yearOfStudy: number;
+    }>({
+      query: (body) => ({
+        url: '/api/internship/register',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['InternshipRegistration', 'User'],
+    }),
   }),
 });
 
@@ -256,6 +314,9 @@ export const {
   useGetPublicCourseBySlugQuery,
   useGetPublicProgramsQuery,
   useGetPublicPathwaysQuery,
+  useGetInternshipOptionsQuery,
+  useGetMyInternshipRegistrationQuery,
+  useRegisterInternshipMutation,
   useRegisterNainMutation,
   useGetMyNainRegistrationQuery,
   useRegisterWorkshopMutation,
