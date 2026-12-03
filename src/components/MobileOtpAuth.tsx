@@ -9,6 +9,7 @@ import {
   useGetPublicBranchesQuery,
 } from '../store/apiSlice';
 import { setAuthSession } from '../utils/auth';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from './ui/input-otp';
 import { getLmsUrl } from '../utils/sso';
 import {
   User,
@@ -491,32 +492,34 @@ export default function MobileOtpAuth({
             </button>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block text-center" htmlFor="otp-input">
               Enter 4-Digit Verification Code
             </label>
-            <input
-              ref={otpInputRef}
-              id="otp-input"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={4}
-              required
-              autoFocus
-              className="w-full text-center text-3xl font-mono font-black py-3 px-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-emerald-600 dark:text-emerald-400 tracking-[0.35em] placeholder:text-zinc-300 dark:placeholder:text-zinc-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 shadow-inner"
-              placeholder="••••"
-              value={otp}
-              onChange={(e) => {
-                const val = e.target.value.replace(/\D/g, '').slice(0, 4);
-                setOtp(val);
-                if (errorMsg) setErrorMsg('');
-                if (val.length === 4) {
-                  // Verify immediately with the exact 4 digits typed
-                  handleVerifyOtp(undefined, val);
-                }
-              }}
-            />
+            <div className="flex justify-center">
+              <InputOTP
+                id="otp-input"
+                maxLength={4}
+                inputMode="numeric"
+                autoFocus
+                value={otp}
+                onChange={(raw) => {
+                  const val = raw.replace(/\D/g, '').slice(0, 4);
+                  setOtp(val);
+                  if (errorMsg) setErrorMsg('');
+                  if (val.length === 4) {
+                    handleVerifyOtp(undefined, val);
+                  }
+                }}
+              >
+                <InputOTPGroup>
+                  <InputOTPSlot index={0} />
+                  <InputOTPSlot index={1} />
+                  <InputOTPSlot index={2} />
+                  <InputOTPSlot index={3} />
+                </InputOTPGroup>
+              </InputOTP>
+            </div>
           </div>
 
           <button

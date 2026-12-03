@@ -4,6 +4,7 @@ import ScrollToTop from './components/ScrollToTop';
 import AuthGuard from './components/AuthGuard';
 import { AuthModalProvider } from './context/AuthModalContext';
 import AuthModal from './components/AuthModal';
+import { Toaster } from './components/ui/sonner';
 import './App.css';
 
 // Core Website Pages Eagerly Loaded for Instant Zero-Stutter Navigation
@@ -59,6 +60,7 @@ export default function App() {
     <AuthModalProvider>
       <ScrollToTop />
       <AuthModal />
+      <Toaster richColors position="top-center" />
       <main>
         <Suspense fallback={<PageLoader />}>
           <Routes>
