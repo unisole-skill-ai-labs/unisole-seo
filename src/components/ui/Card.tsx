@@ -46,7 +46,7 @@ export function CardHeader({ children, className = "", ...props }: { children: R
   );
 }
 
-export function CardTitle({ children, className = "", ...props }: { children: React.ReactNode; className?: string }) {
+export function CardTitle({ children, className = "", ...props }: React.HTMLAttributes<HTMLHeadingElement> & { children: React.ReactNode }) {
   return (
     <h3 className={cn("text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight", className)} {...props}>
       {children}
@@ -54,9 +54,25 @@ export function CardTitle({ children, className = "", ...props }: { children: Re
   );
 }
 
-export function CardContent({ children, className = "", ...props }: { children: React.ReactNode; className?: string }) {
+export function CardDescription({ children, className = "", ...props }: React.HTMLAttributes<HTMLParagraphElement> & { children: React.ReactNode }) {
+  return (
+    <p className={cn("text-sm text-muted-foreground", className)} {...props}>
+      {children}
+    </p>
+  );
+}
+
+export function CardContent({ children, className = "", ...props }: React.HTMLAttributes<HTMLDivElement> & { children: React.ReactNode }) {
   return (
     <div className={cn("p-5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed", className)} {...props}>
+      {children}
+    </div>
+  );
+}
+
+export function CardFooter({ children, className = "", ...props }: React.HTMLAttributes<HTMLDivElement> & { children: React.ReactNode }) {
+  return (
+    <div className={cn("flex items-center p-5 pt-0", className)} {...props}>
       {children}
     </div>
   );

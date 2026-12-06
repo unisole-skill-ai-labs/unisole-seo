@@ -4,6 +4,7 @@ import ScrollToTop from './components/ScrollToTop';
 import AuthGuard from './components/AuthGuard';
 import { AuthModalProvider } from './context/AuthModalContext';
 import AuthModal from './components/AuthModal';
+import { Toaster } from './components/ui/sonner';
 import './App.css';
 
 // Core Website Pages Eagerly Loaded for Instant Zero-Stutter Navigation
@@ -20,6 +21,7 @@ const Register = lazy(() => import('./pages/Register'));
 const IaptLoginPage = lazy(() => import('./pages/IaptLoginPage'));
 const IaptPage = lazy(() => import('./pages/IaptPage'));
 const IaptNainPage = lazy(() => import('./pages/iapt/IaptNainPage'));
+const InternshipPage = lazy(() => import('./pages/InternshipPage'));
 const IaptWorkshopPage = lazy(() => import('./pages/iapt/IaptWorkshopPage'));
 const LiveAudiencePage = lazy(() => import('./pages/live/LiveAudiencePage'));
 const JoinSessionPage = lazy(() => import('./pages/live/JoinSessionPage'));
@@ -59,6 +61,7 @@ export default function App() {
     <AuthModalProvider>
       <ScrollToTop />
       <AuthModal />
+      <Toaster richColors position="top-center" />
       <main>
         <Suspense fallback={<PageLoader />}>
           <Routes>
@@ -99,6 +102,8 @@ export default function App() {
             <Route path="/verify/:certificateNumber" element={<VerifyCertificatePage />} />
             <Route path="/" element={<Home />} />
             <Route path="/programs" element={<ProgramsPage />} />
+            <Route path="/internship" element={<InternshipPage />} />
+            <Route path="/intership" element={<Navigate to="/internship" replace />} />
             <Route path="/pathways" element={<ProgramsPage />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/blogs" element={
