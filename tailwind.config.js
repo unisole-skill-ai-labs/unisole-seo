@@ -47,6 +47,10 @@ export default {
           DEFAULT: 'hsl(var(--card, 0 0% 100%))',
           foreground: 'hsl(var(--card-foreground, 222 47% 11%))',
         },
+        popover: {
+          DEFAULT: 'hsl(var(--popover, 0 0% 100%))',
+          foreground: 'hsl(var(--popover-foreground, 240 10% 4%))',
+        },
         brand: {
           50: '#eef2ff',
           100: '#e0e7ff',
