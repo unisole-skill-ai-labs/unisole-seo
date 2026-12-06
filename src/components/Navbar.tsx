@@ -13,7 +13,8 @@ import {
   BookOpen, 
   Calendar, 
   FileText, 
-  Activity
+  Activity,
+  ShieldCheck
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -139,6 +140,7 @@ export default function Navbar() {
             {[
               { label: 'Programs', path: '/programs', icon: BookOpen },
               { label: 'Events', path: '/events', icon: Calendar },
+              { label: 'Verify', path: '/verify', icon: ShieldCheck },
             ].map((link) => {
               const isActive = location.pathname === link.path;
               return (
@@ -350,6 +352,7 @@ export default function Navbar() {
                 {[
                   { label: 'Programs Catalog', path: '/programs', icon: BookOpen, desc: 'AI Engineering & Dual tracks' },
                   { label: 'Meetups & Events', path: '/events', icon: Calendar, desc: 'Campus sessions & labs' },
+                  { label: 'Verify Certificate', path: '/verify', icon: ShieldCheck, desc: 'Verify issued credentials' },
                 ].map((item) => {
                   const isActive = location.pathname === item.path;
                   const IconComp = item.icon;

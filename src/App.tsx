@@ -31,6 +31,7 @@ const WorkshopLoginPage = lazy(() => import('./pages/workshop/WorkshopLoginPage'
 const WorkshopSuccessPage = lazy(() => import('./pages/workshop/WorkshopSuccessPage'));
 const WorkshopJevPage = lazy(() => import('./pages/workshop/WorkshopJevPage'));
 const StudentSurveyPage = lazy(() => import('./pages/survey/StudentSurveyPage'));
+const VerifyCertificatePage = lazy(() => import('./pages/VerifyCertificatePage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function PageLoader() {
@@ -94,6 +95,8 @@ export default function App() {
             <Route path="/join" element={<JoinSessionPage />} />
             <Route path="/live-session" element={<LiveSessionAttendancePage />} />
             <Route path="/attendance" element={<Navigate to="/live-session" replace />} />
+            <Route path="/verify" element={<VerifyCertificatePage />} />
+            <Route path="/verify/:certificateNumber" element={<VerifyCertificatePage />} />
             <Route path="/" element={<Home />} />
             <Route path="/programs" element={<ProgramsPage />} />
             <Route path="/pathways" element={<ProgramsPage />} />
