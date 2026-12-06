@@ -9,22 +9,22 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  BookOpen,
   Briefcase,
   Building2,
-  Calendar,
   Check,
   CheckCircle2,
   ChevronsUpDown,
   ClipboardCheck,
   Code2,
-  Edit3,
+  FileText,
   HelpCircle,
   Loader2,
+  Mic,
   Phone,
   RefreshCw,
   Rocket,
-  Sparkles,
-  Users,
+  Video,
 } from 'lucide-react';
 import MobileOtpAuth from '../components/MobileOtpAuth';
 import Button from '../components/ui/Button';
@@ -93,7 +93,7 @@ const internshipFormSchema = z
     customProgramName: z.string().trim().max(150, 'Course name must be 150 characters or fewer.').optional(),
     streamId: z.string().optional(),
     customStreamName: z.string().trim().max(150, 'Branch name must be 150 characters or fewer.').optional(),
-    yearOfStudy: z.string().min(1, 'Please select your year of study.'),
+    yearOfStudy: z.string().min(1, 'Please select your study year.'),
   })
   .superRefine((val, ctx) => {
     if (val.collegeId === 'other') {
@@ -133,17 +133,8 @@ function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
 export default function InternshipPage() {
   const [authed, setAuthed] = useState<boolean>(() => isAuthenticated());
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string>('');
-  const [isEditing, setIsEditing] = useState<boolean>(false);
   const [collegeOpen, setCollegeOpen] = useState<boolean>(false);
   const [collegeSearch, setCollegeSearch] = useState<string>('');
-
-  const [prefilledFlags, setPrefilledFlags] = useState<{
-    name: boolean;
-    college: boolean;
-    program: boolean;
-    stream: boolean;
-    year: boolean;
-  }>({ name: false, college: false, program: false, stream: false, year: false });
 
   const hasHydratedRef = useRef<boolean>(false);
 
@@ -164,7 +155,7 @@ export default function InternshipPage() {
   useEffect(() => {
     const title = 'Industrial Training cum Internship Registration | Unisole';
     const desc =
-      'Register for Unisole’s mandatory 3-3.5 month industrial training cum internship program for BCA and BSc students.';
+      "Register for Unisole's mandatory 120-hour industrial training cum internship program for college students.";
     document.title = title;
     setMetaTag('name', 'description', desc);
     setMetaTag('property', 'og:title', title);
@@ -201,15 +192,17 @@ export default function InternshipPage() {
 
   const colleges = optionsData?.colleges ?? [];
   const programs = optionsData?.programs ?? [];
-  const yearOptions = optionsData?.yearOptions ?? [
-    { value: 1, label: '1st Year' },
-    { value: 2, label: '2nd Year' },
-    { value: 3, label: '3rd Year' },
-    { value: 4, label: '4th Year' },
-    { value: 5, label: '5th Year' },
-    { value: 6, label: '6th Year' },
-    { value: 0, label: 'Passed out' },
-  ];
+  const yearOptions = (
+    optionsData?.yearOptions ?? [
+      { value: 1, label: '1st Year' },
+      { value: 2, label: '2nd Year' },
+      { value: 3, label: '3rd Year' },
+      { value: 4, label: '4th Year' },
+      { value: 0, label: 'Other' },
+    ]
+  )
+    .filter((y) => y.value >= 0 && y.value <= 4)
+    .map((y) => (y.value === 0 ? { value: 0, label: 'Other' } : y));
 
   // Hydrate form once from registration or prefill without clobbering user edits across 401 re-auth
   useEffect(() => {
@@ -227,14 +220,6 @@ export default function InternshipPage() {
       streamId: '',
       customStreamName: '',
       yearOfStudy: '',
-    };
-
-    const flags = {
-      name: Boolean(pre?.name),
-      college: false,
-      program: false,
-      stream: false,
-      year: false,
     };
 
     if (reg) {
@@ -260,28 +245,22 @@ export default function InternshipPage() {
     } else if (pre) {
       if (pre.collegeId) {
         nextValues.collegeId = pre.collegeId;
-        flags.college = true;
       } else if (pre.collegeName) {
         nextValues.collegeId = 'other';
         nextValues.customCollegeName = pre.collegeName;
-        flags.college = true;
       }
       if (pre.programId) {
         nextValues.programId = pre.programId;
-        flags.program = true;
       }
       if (pre.streamId) {
         nextValues.streamId = pre.streamId;
-        flags.stream = true;
       }
-      if (pre.yearOfStudy !== null && pre.yearOfStudy !== undefined) {
+      if (pre.yearOfStudy !== null && pre.yearOfStudy !== undefined && pre.yearOfStudy <= 4) {
         nextValues.yearOfStudy = String(pre.yearOfStudy);
-        flags.year = true;
       }
     }
 
     form.reset(nextValues);
-    setPrefilledFlags(flags);
     hasHydratedRef.current = true;
   }, [authed, myRegData, form]);
 
@@ -304,7 +283,7 @@ export default function InternshipPage() {
   const isOtherProgram = selectedProgram?.code === 'OTHER' || watchedProgramId === 'prg_other';
 
   const existingReg = myRegData?.registration;
-  const activeStep = !authed ? 1 : existingReg && !isEditing ? 3 : 2;
+  const activeStep = !authed ? 1 : existingReg ? 3 : 2;
 
   const scrollToRegister = () => {
     document.getElementById('register')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -340,7 +319,6 @@ export default function InternshipPage() {
 
       hasHydratedRef.current = false;
       await refetchMyReg();
-      setIsEditing(false);
       toast.success('Registration saved successfully!');
     } catch (err: any) {
       if (err?.status === 401) {
@@ -357,7 +335,46 @@ export default function InternshipPage() {
     }
   };
 
-  const yearLabel = (yr: number) => (yr === 0 ? 'Passed out' : `Year ${yr}`);
+  const yearLabel = (yr: number) => {
+    if (yr === 0) return 'Other';
+    if (yr === 1) return '1st Year';
+    if (yr === 2) return '2nd Year';
+    if (yr === 3) return '3rd Year';
+    if (yr === 4) return '4th Year';
+    return `Year ${yr}`;
+  };
+
+  const PROGRAM_DISPLAY_LABELS: Record<string, string> = {
+    prg_ba: 'BA \u2013 Arts & Humanities',
+    prg_bcom: 'B.Com / BBA \u2013 Commerce & Management',
+    prg_bba: 'BBA \u2013 Commerce & Management',
+    prg_bca: 'BCA \u2013 Computer Applications & Computer Science',
+    prg_bsc: 'B.Sc. \u2013 Physics / Mathematics / Chemistry',
+    prg_btech: 'B.Tech \u2013 Engineering & Technology',
+    prg_pgdca: 'PGDCA \u2013 Computer Applications',
+    prg_ma: 'MA \u2013 Arts & Humanities',
+    prg_mcom: 'M.Com \u2013 Commerce',
+    prg_other: 'Other',
+  };
+
+  const PROGRAM_ORDER = ['prg_ba', 'prg_bcom', 'prg_bca', 'prg_bsc', 'prg_btech', 'prg_pgdca', 'prg_ma', 'prg_mcom', 'prg_other'];
+  const displayPrograms = useMemo(() => {
+    return programs
+      .filter((p) => p.id !== 'prg_bba' || watchedProgramId === 'prg_bba')
+      .slice()
+      .sort((a, b) => {
+        const ia = PROGRAM_ORDER.indexOf(a.id);
+        const ib = PROGRAM_ORDER.indexOf(b.id);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+  }, [programs, watchedProgramId]);
+
+  const formatProgramName = (programId?: string | null, fallbackName?: string | null) => {
+    if (programId && PROGRAM_DISPLAY_LABELS[programId]) {
+      return PROGRAM_DISPLAY_LABELS[programId];
+    }
+    return fallbackName || '';
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -396,26 +413,14 @@ export default function InternshipPage() {
                 <SheetHeader>
                   <SheetTitle>Industrial Training cum Internship</SheetTitle>
                   <SheetDescription>
-                    Mandatory 3–3.5 month industrial training cum internship program for BCA and BSc students.
+                    Mandatory 120-hour industrial training cum internship program for college students.
                   </SheetDescription>
                 </SheetHeader>
                 <div className="mt-6 space-y-4 text-sm">
                   <div className="p-3.5 rounded-lg bg-secondary/60 border border-border space-y-1">
-                    <p className="font-semibold text-foreground">Duration & Eligibility</p>
+                    <p className="font-semibold text-foreground">Duration &amp; Format</p>
                     <p className="text-muted-foreground">
-                      3–3.5 months mandatory industrial training cum internship for BCA & BSc students.
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-secondary/60 border border-border space-y-1">
-                    <p className="font-semibold text-foreground">Batch & Schedule</p>
-                    <p className="text-muted-foreground">
-                      TODO_CONFIRM: cohort start date, timings, and mode
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-secondary/60 border border-border space-y-1">
-                    <p className="font-semibold text-foreground">Need Help?</p>
-                    <p className="text-muted-foreground">
-                      TODO_CONFIRM: support email and phone number
+                      120-hour structured industrial training cum internship with live classes, real-world projects, logbook maintenance, internship report preparation, viva prep, and certification.
                     </p>
                   </div>
                 </div>
@@ -439,8 +444,8 @@ export default function InternshipPage() {
           <div className="max-w-5xl mx-auto px-4 py-12 sm:py-16">
             <div className="max-w-2xl space-y-5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="violet" size="lg">3–3.5 months</Badge>
-                <Badge variant="default" size="lg">For BCA & BSc students</Badge>
+                <Badge variant="violet" size="lg">120-Hour Program</Badge>
+                <Badge variant="default" size="lg">Live Classes &amp; Projects</Badge>
                 <Badge variant="emerald" size="lg">Industrial training cum internship</Badge>
               </div>
 
@@ -449,7 +454,7 @@ export default function InternshipPage() {
               </h1>
 
               <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-                Complete your 3–3.5 month industrial training cum internship registration in under two minutes with your phone number and college details.
+                Complete your 120-hour industrial training cum internship registration in under two minutes with your phone number and college details.
               </p>
 
               <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -490,19 +495,19 @@ export default function InternshipPage() {
               {
                 step: '02',
                 title: 'Fill your details',
-                desc: 'Confirm your name, college, course, branch, and year of study.',
+                desc: 'Confirm your name, college, course, branch, and study year.',
                 icon: ClipboardCheck,
               },
               {
                 step: '03',
                 title: 'Get confirmed',
-                desc: 'See your registration summary immediately and edit anytime.',
+                desc: 'See your registration summary immediately after submitting.',
                 icon: CheckCircle2,
               },
               {
                 step: '04',
                 title: 'Start training',
-                desc: 'Begin your 3–3.5 month industrial training cum internship.',
+                desc: 'Begin your 120-hour industrial training cum internship.',
                 icon: Rocket,
               },
             ].map((item) => {
@@ -533,37 +538,47 @@ export default function InternshipPage() {
 
         <Separator className="max-w-5xl mx-auto" />
 
-        {/* 4. What you'll get */}
+        {/* 4. What we will provide */}
         <section className="max-w-5xl mx-auto px-4 py-12 sm:py-14">
           <div className="space-y-2 mb-8">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              What you&apos;ll get
+              What we will provide
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Structured 3–3.5 month industrial training cum internship built for BCA and BSc students.
+              Complete 120-hour industrial training cum internship support from classes to final certification.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[
               {
-                title: '3–3.5 Month Training',
-                desc: 'Fulfill your mandatory industrial training cum internship requirement.',
-                icon: Calendar,
+                title: 'Live Classes',
+                desc: 'Interactive live classes led by mentors to build strong practical foundations.',
+                icon: Video,
               },
               {
-                title: 'Hands-on Projects',
-                desc: 'TODO_CONFIRM: tech stack and real-world project details.',
+                title: 'Real-World Projects',
+                desc: 'Work on real-world projects that build practical skills and portfolio proof.',
                 icon: Code2,
               },
               {
-                title: 'Guided Mentorship',
-                desc: 'TODO_CONFIRM: mentor guidance and review cadence.',
-                icon: Users,
+                title: 'We Maintain Your Logbook',
+                desc: 'We will maintain your internship logbook cleanly throughout the 120-hour program.',
+                icon: BookOpen,
               },
               {
-                title: 'Completion & Stipend',
-                desc: 'TODO_CONFIRM: certificate criteria and stipend details.',
+                title: 'Internship Report Preparation',
+                desc: 'We will prepare your complete internship report ready for college submission.',
+                icon: FileText,
+              },
+              {
+                title: 'Viva & Presentation Prep',
+                desc: 'We will prepare you thoroughly for your college viva and final presentation.',
+                icon: Mic,
+              },
+              {
+                title: 'Final Internship Certification',
+                desc: 'Receive your official verified internship completion certificate upon finishing.',
                 icon: Award,
               },
             ].map((b) => {
@@ -692,13 +707,13 @@ export default function InternshipPage() {
                   </Button>
                 </CardContent>
               </Card>
-            ) : existingReg && !isEditing ? (
+            ) : existingReg ? (
               <Card
                 variant="bordered"
                 data-testid="internship-confirmation"
                 className="bg-card border-emerald-200 dark:border-emerald-900/60 shadow-sm"
               >
-                <CardHeader className="p-6 border-b border-border flex-row items-start justify-between gap-4">
+                <CardHeader className="p-6 border-b border-border">
                   <div className="flex items-start gap-3">
                     <div className="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
                       <CheckCircle2 className="w-6 h-6" />
@@ -711,24 +726,13 @@ export default function InternshipPage() {
                         <Badge variant="emerald" size="md">Registered</Badge>
                       </div>
                       <CardDescription>
-                        Your details for the 3–3.5 month industrial training cum internship are saved.
+                        Your details for the 120-hour industrial training cum internship are saved.
                       </CardDescription>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="edit-registration-btn"
-                    onClick={() => setIsEditing(true)}
-                    className="min-h-[44px] shrink-0"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                    <span>Edit</span>
-                  </Button>
                 </CardHeader>
 
-                <CardContent className="p-6 space-y-5">
+                <CardContent className="p-6">
                   <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     {myRegData?.prefill?.name && (
                       <div className="min-w-0">
@@ -753,53 +757,32 @@ export default function InternshipPage() {
                         Course &amp; Branch
                       </dt>
                       <dd className="mt-1 font-semibold text-foreground break-words">
-                        {existingReg.programName}
+                        {formatProgramName(existingReg.programId, existingReg.programName)}
                         {existingReg.streamName ? ` — ${existingReg.streamName}` : ''}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Year of Study
+                        Study Year
                       </dt>
                       <dd className="mt-1 font-semibold text-foreground">
                         {yearLabel(existingReg.yearOfStudy)}
                       </dd>
                     </div>
                   </dl>
-
-                  <Separator />
-
-                  <Alert>
-                    <Sparkles className="h-4 w-4 text-primary" />
-                    <AlertTitle>What happens next</AlertTitle>
-                    <AlertDescription>
-                      TODO_CONFIRM: orientation schedule, batch assignment, and reporting instructions will be shared on your registered phone number.
-                    </AlertDescription>
-                  </Alert>
                 </CardContent>
               </Card>
             ) : (
               <Card variant="bordered" className="bg-card shadow-sm">
-                <CardHeader className="p-6 border-b border-border flex-row items-center justify-between gap-3">
+                <CardHeader className="p-6 border-b border-border">
                   <div className="space-y-1">
                     <CardTitle className="text-xl font-bold">
-                      {existingReg ? 'Update Your Registration' : 'Step 2: Academic Details'}
+                      Step 2: Academic Details
                     </CardTitle>
                     <CardDescription>
-                      Confirm your name, college, course, branch, and year of study.
+                      Confirm your name, college, course, branch, and study year.
                     </CardDescription>
                   </div>
-                  {existingReg && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setIsEditing(false)}
-                      className="min-h-[44px]"
-                    >
-                      Cancel
-                    </Button>
-                  )}
                 </CardHeader>
 
                 <CardContent className="p-6 pb-24 sm:pb-6">
@@ -816,14 +799,9 @@ export default function InternshipPage() {
                         name="studentName"
                         render={({ field, fieldState }) => (
                           <FormItem>
-                            <div className="flex items-center justify-between gap-2">
-                              <FormLabel>
-                                Full Name <span className="text-destructive">*</span>
-                              </FormLabel>
-                              {prefilledFlags.name && (
-                                <Badge variant="default" size="sm">Prefilled</Badge>
-                              )}
-                            </div>
+                            <FormLabel>
+                              Full Name <span className="text-destructive">*</span>
+                            </FormLabel>
                             <FormControl>
                               <Input
                                 id="student-name"
@@ -843,14 +821,9 @@ export default function InternshipPage() {
                         name="collegeId"
                         render={({ field }) => (
                           <FormItem className="flex flex-col">
-                            <div className="flex items-center justify-between gap-2">
-                              <FormLabel>
-                                College / Institute <span className="text-destructive">*</span>
-                              </FormLabel>
-                              {prefilledFlags.college && (
-                                <Badge variant="default" size="sm">Prefilled</Badge>
-                              )}
-                            </div>
+                            <FormLabel>
+                              College / Institute <span className="text-destructive">*</span>
+                            </FormLabel>
                             <Popover open={collegeOpen} onOpenChange={setCollegeOpen}>
                               <PopoverTrigger asChild>
                                 <FormControl>
@@ -979,14 +952,9 @@ export default function InternshipPage() {
                         name="programId"
                         render={({ field }) => (
                           <FormItem>
-                            <div className="flex items-center justify-between gap-2">
-                              <FormLabel>
-                                Course / Degree <span className="text-destructive">*</span>
-                              </FormLabel>
-                              {prefilledFlags.program && (
-                                <Badge variant="default" size="sm">Prefilled</Badge>
-                              )}
-                            </div>
+                            <FormLabel>
+                              Course / Degree <span className="text-destructive">*</span>
+                            </FormLabel>
                             <Select
                               value={field.value}
                               onValueChange={(val) => {
@@ -1004,9 +972,9 @@ export default function InternshipPage() {
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                {programs.map((p) => (
+                                {displayPrograms.map((p) => (
                                   <SelectItem key={p.id} value={p.id}>
-                                    {p.name}
+                                    {formatProgramName(p.id, p.name)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -1046,12 +1014,7 @@ export default function InternshipPage() {
                           name="streamId"
                           render={({ field }) => (
                             <FormItem>
-                              <div className="flex items-center justify-between gap-2">
-                                <FormLabel>Branch / Specialization</FormLabel>
-                                {prefilledFlags.stream && (
-                                  <Badge variant="default" size="sm">Prefilled</Badge>
-                                )}
-                              </div>
+                              <FormLabel>Branch / Specialization</FormLabel>
                               <Select
                                 value={field.value || ''}
                                 onValueChange={field.onChange}
@@ -1098,24 +1061,19 @@ export default function InternshipPage() {
                         />
                       )}
 
-                      {/* 5. Year of study */}
+                      {/* 5. Study Year */}
                       <FormField
                         control={form.control}
                         name="yearOfStudy"
                         render={({ field }) => (
                           <FormItem>
-                            <div className="flex items-center justify-between gap-2">
-                              <FormLabel>
-                                Year of Study <span className="text-destructive">*</span>
-                              </FormLabel>
-                              {prefilledFlags.year && (
-                                <Badge variant="default" size="sm">Prefilled</Badge>
-                              )}
-                            </div>
+                            <FormLabel>
+                              Study Year <span className="text-destructive">*</span>
+                            </FormLabel>
                             <Select value={field.value} onValueChange={field.onChange}>
                               <FormControl>
                                 <SelectTrigger data-testid="year-select">
-                                  <SelectValue placeholder="Select year of study" />
+                                  <SelectValue placeholder="Select study year" />
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
@@ -1176,37 +1134,25 @@ export default function InternshipPage() {
             <AccordionItem value="eligible">
               <AccordionTrigger>Who is eligible for this program?</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                This program is designed for BCA and BSc students completing their mandatory industrial training cum internship.
+                This program is designed for college students completing their mandatory industrial training cum internship.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="duration">
               <AccordionTrigger>What is the duration of the internship?</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                The industrial training cum internship runs for 3 to 3.5 months. TODO_CONFIRM: exact cohort start and end dates.
+                The industrial training cum internship runs for 120 hours.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="mandatory">
               <AccordionTrigger>Is this training mandatory?</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                Yes, this is Unisole&apos;s mandatory 3–3.5 month industrial training cum internship program for eligible BCA and BSc students.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="edit">
-              <AccordionTrigger>Can I edit my details after submitting?</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground">
-                Yes. Return to this page, sign in with your registered mobile number, and click the Edit button on your confirmation card.
+                Yes, this is Unisole&apos;s mandatory 120-hour industrial training cum internship program for eligible college students.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="other">
               <AccordionTrigger>What if my college or branch isn&apos;t listed?</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
                 Select &ldquo;Other (my college is not listed)&rdquo; in the college picker or &ldquo;Other&rdquo; in the course/branch selector and type your details manually.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="contact">
-              <AccordionTrigger>Who should I contact if I need help?</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground">
-                TODO_CONFIRM: support email address, phone/WhatsApp number, and office hours.
               </AccordionContent>
             </AccordionItem>
           </Accordion>
@@ -1217,7 +1163,7 @@ export default function InternshipPage() {
           <div className="max-w-3xl mx-auto text-center space-y-4">
             <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
               <Briefcase className="w-4 h-4" />
-              <span>3–3.5 Months Industrial Training cum Internship</span>
+              <span>120-Hour Industrial Training cum Internship</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Ready to confirm your seat?
@@ -1237,9 +1183,6 @@ export default function InternshipPage() {
                 <ArrowRight className="w-4 h-4" />
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground pt-2">
-              Questions? Contact us at TODO_CONFIRM: support email and phone number
-            </p>
           </div>
         </section>
       </main>
