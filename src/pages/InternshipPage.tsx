@@ -295,9 +295,14 @@ export default function InternshipPage() {
     hasHydratedRef.current = true;
   }, [authed, myRegData, form]);
 
+  const watchedStudentName = form.watch('studentName');
   const watchedCollegeId = form.watch('collegeId');
+  const watchedCustomCollegeName = form.watch('customCollegeName');
   const watchedProgramId = form.watch('programId');
+  const watchedCustomProgramName = form.watch('customProgramName');
   const watchedStreamId = form.watch('streamId');
+  const watchedCustomStreamName = form.watch('customStreamName');
+  const watchedYearOfStudy = form.watch('yearOfStudy');
   const watchedPathwayId = form.watch('selectedPathwayId');
 
   const selectedCollege = useMemo(
@@ -313,6 +318,34 @@ export default function InternshipPage() {
   const programStreams = selectedProgram?.streams ?? [];
   const isOtherCollege = watchedCollegeId === 'other';
   const isOtherProgram = selectedProgram?.code === 'OTHER' || watchedProgramId === 'prg_other';
+
+  const isAcademicDetailsComplete = useMemo(() => {
+    if ((watchedStudentName || '').trim().length < 2) return false;
+    if (!watchedCollegeId) return false;
+    if (isOtherCollege && (watchedCustomCollegeName || '').trim().length < 2) return false;
+    if (!watchedProgramId) return false;
+    if (isOtherProgram && (watchedCustomProgramName || '').trim().length < 2) return false;
+    if (programStreams.length > 0) {
+      if (!watchedStreamId) return false;
+      if (watchedStreamId === 'other_stream' && (watchedCustomStreamName || '').trim().length < 2) {
+        return false;
+      }
+    }
+    if (!watchedYearOfStudy) return false;
+    return true;
+  }, [
+    watchedStudentName,
+    watchedCollegeId,
+    isOtherCollege,
+    watchedCustomCollegeName,
+    watchedProgramId,
+    isOtherProgram,
+    watchedCustomProgramName,
+    programStreams.length,
+    watchedStreamId,
+    watchedCustomStreamName,
+    watchedYearOfStudy,
+  ]);
 
   const eligibleInternshipCourses = useMemo(() => {
     if (!internshipCourses.length) return [];
@@ -1356,7 +1389,12 @@ export default function InternshipPage() {
                         )}
                       />
 
-                      {/* 6. Internship Course / Track Selection (Filtered by Program & Stream) */}
+                      {/* 6. Internship Course / Track Selection (Shown only after all academic details are filled) */}
+                      {!isAcademicDetailsComplete ? (
+                        <div className="rounded-xl border border-dashed border-border bg-muted/30 p-4 text-xs sm:text-sm text-muted-foreground">
+                          Complete your name, college, course{programStreams.length > 0 ? ', branch/specialization' : ''}, and study year above to see your eligible internship projects &amp; tracks.
+                        </div>
+                      ) : (
                       <FormField
                         control={form.control}
                         name="selectedPathwayId"
@@ -1471,8 +1509,9 @@ export default function InternshipPage() {
                           </FormItem>
                         )}
                       />
+                      )}
 
-                      {watchedPathwayId === 'other_project' && (
+                      {isAcademicDetailsComplete && watchedPathwayId === 'other_project' && (
                         <FormField
                           control={form.control}
                           name="customProjectTitle"
