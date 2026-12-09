@@ -148,18 +148,6 @@ export default function AuthModal() {
               onSuccess={handleAuthSuccess}
             />
           </div>
-
-          {/* Trust Footer */}
-          <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-400">
-            <span className="inline-flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              Direct Instant Access
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-zinc-400" />
-              100% Free Access
-            </span>
-          </div>
         </div>
       </div>
     </div>

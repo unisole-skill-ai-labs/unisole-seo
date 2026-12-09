@@ -205,7 +205,7 @@ export default function MobileOtpAuth({
       if (res?.success === false) {
         const msg =
           res?.message ||
-          'We could not send the code right now. Try SMS or password login, or contact support.';
+          'We could not send the code right now. Please try again or contact support.';
         setOtpSendFailedChannel(targetChannel);
         setErrorMsg(msg);
         if (onError) onError(res);
@@ -223,11 +223,7 @@ export default function MobileOtpAuth({
       setCountdown(30);
       setOtp('');
       setErrorMsg('');
-      setSuccessMsg(
-        targetChannel === 'WHATSAPP'
-          ? `4-digit OTP sent to WhatsApp (+91 ${cleanPhone})`
-          : `4-digit OTP sent via SMS (+91 ${cleanPhone})`
-      );
+      setSuccessMsg(`4-digit OTP sent to WhatsApp (+91 ${cleanPhone})`);
 
       setTimeout(() => {
         otpInputRef.current?.focus();
@@ -372,19 +368,11 @@ export default function MobileOtpAuth({
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => handleRequestOtp(otpSendFailedChannel)}
+                onClick={() => handleRequestOtp('WHATSAPP')}
                 disabled={isSendingOtp}
                 className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
               >
                 Try again
-              </button>
-              <button
-                type="button"
-                onClick={() => handleRequestOtp('SMS')}
-                disabled={isSendingOtp}
-                className="px-3 py-1.5 rounded-lg border border-rose-500/30 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Send code by SMS instead
               </button>
               <p className="w-full text-[11px] text-zinc-500 dark:text-zinc-400 pt-0.5">
                 Have a password?{' '}
@@ -431,12 +419,11 @@ export default function MobileOtpAuth({
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500 pt-0.5">
+            <div className="flex items-center text-[11px] text-zinc-400 dark:text-zinc-500 pt-0.5">
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
                 <MessageCircle className="w-3 h-3" />
                 <span>Instant OTP via WhatsApp</span>
               </span>
-              <span>100% Free & Secure</span>
             </div>
           </div>
 
@@ -471,7 +458,7 @@ export default function MobileOtpAuth({
               </div>
               <div className="min-w-0">
                 <span className="text-[10px] text-zinc-500 block">
-                  {channel === 'WHATSAPP' ? 'Sent to WhatsApp' : 'Sent via SMS'}
+                  Sent to WhatsApp
                 </span>
                 <span className="font-mono font-bold text-zinc-900 dark:text-white truncate block">
                   +91 {phone}
@@ -550,24 +537,12 @@ export default function MobileOtpAuth({
             ) : (
               <button
                 type="button"
-                onClick={() => handleRequestOtp(channel)}
+                onClick={() => handleRequestOtp('WHATSAPP')}
                 disabled={isSendingOtp}
                 className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" />
-                <span>
-                  {channel === 'WHATSAPP' ? 'Resend code on WhatsApp' : 'Resend code via SMS'}
-                </span>
-              </button>
-            )}
-            {channel === 'WHATSAPP' && (
-              <button
-                type="button"
-                onClick={() => handleRequestOtp('SMS')}
-                disabled={isSendingOtp}
-                className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-              >
-                Send code by SMS instead
+                <span>Resend code on WhatsApp</span>
               </button>
             )}
           </div>
