@@ -17,7 +17,6 @@ import {
 import MobileOtpAuth from '../components/MobileOtpAuth';
 import { initiatePathwayPayment } from '../utils/pathwayPayment';
 import { getLmsUrl, openLmsWithSso } from '../utils/sso';
-import Input from '../components/ui/Input';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
 import {
   Accordion,
@@ -1142,10 +1141,11 @@ export default function InternshipPage() {
                           Full Name
                         </FormLabel>
                         <FormControl>
-                          <Input
+                          <input
+                            type="text"
                             placeholder="Enter your full name"
                             data-testid="student-name-input"
-                            className="h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
+                            className="w-full min-h-[48px] h-12 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-[var(--int-text)] placeholder:text-muted-foreground transition-colors hover:border-zinc-300 dark:hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[var(--int-primary)]/20 focus:border-[var(--int-primary)]"
                             {...field}
                           />
                         </FormControl>
@@ -1270,10 +1270,11 @@ export default function InternshipPage() {
                               College Name
                             </FormLabel>
                             <FormControl>
-                              <Input
+                              <input
+                                type="text"
                                 placeholder="Enter your full college name"
                                 data-testid="custom-college-input"
-                                className="h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
+                                className="w-full min-h-[48px] h-12 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-[var(--int-text)] placeholder:text-muted-foreground transition-colors hover:border-zinc-300 dark:hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[var(--int-primary)]/20 focus:border-[var(--int-primary)]"
                                 {...field}
                               />
                             </FormControl>
@@ -1541,10 +1542,11 @@ export default function InternshipPage() {
                                 Preferred Project Topic
                               </FormLabel>
                               <FormControl>
-                                <Input
+                                <input
+                                  type="text"
                                   placeholder="Enter your preferred project topic"
                                   data-testid="custom-project-input"
-                                  className="h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
+                                  className="w-full min-h-[48px] h-12 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-[var(--int-text)] placeholder:text-muted-foreground transition-colors hover:border-zinc-300 dark:hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[var(--int-primary)]/20 focus:border-[var(--int-primary)]"
                                   {...field}
                                 />
                               </FormControl>
