@@ -62,7 +62,7 @@ export const apiSlice = createApi({
           // handled by the caller
         }
       },
-      invalidatesTags: ['User'],
+      invalidatesTags: ['User', 'InternshipRegistration', 'IaptRegistration', 'WorkshopRegistration'],
     }),
     sendOtp: builder.mutation({
       query: (body) => ({
@@ -85,7 +85,7 @@ export const apiSlice = createApi({
           // handled by the caller
         }
       },
-      invalidatesTags: ['User'],
+      invalidatesTags: ['User', 'InternshipRegistration', 'IaptRegistration', 'WorkshopRegistration'],
     }),
     getMe: builder.query({
       query: () => '/api/auth/me',

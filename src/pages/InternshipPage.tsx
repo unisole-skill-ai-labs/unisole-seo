@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -60,10 +61,12 @@ import {
 } from '../components/ui/sheet';
 import { Skeleton } from '../components/ui/skeleton';
 import {
+  apiSlice,
   useGetInternshipOptionsQuery,
   useGetMyInternshipRegistrationQuery,
   useRegisterInternshipMutation,
 } from '../store/apiSlice';
+import { logout as logoutAction } from '../store/authSlice';
 import { getUserPhone, isAuthenticated, logout } from '../utils/auth';
 import { cn } from '../lib/utils';
 
@@ -138,6 +141,7 @@ function formatRupees(paise: number, decimals = 2): string {
 }
 
 export default function InternshipPage() {
+  const dispatch = useDispatch();
   const [authed, setAuthed] = useState<boolean>(() => isAuthenticated());
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string>('');
   const [collegeOpen, setCollegeOpen] = useState<boolean>(false);
@@ -240,8 +244,12 @@ export default function InternshipPage() {
     const reg = myRegData.registration;
     const pre = myRegData.prefill;
 
+    const rawPrefillName = (pre?.name || '').trim();
+    const isPlaceholderName =
+      /^Learner \d{4}$/i.test(rawPrefillName) || /^Student$/i.test(rawPrefillName);
+
     const nextValues: InternshipFormValues = {
-      studentName: pre?.name || '',
+      studentName: isPlaceholderName ? '' : rawPrefillName,
       collegeId: '',
       customCollegeName: '',
       programId: '',
@@ -432,7 +440,8 @@ export default function InternshipPage() {
   const existingReg = myRegData?.registration;
   const existingEnrollment = myRegData?.enrollment;
   const activeStep = !authed ? 1 : existingReg && !isEditing ? 3 : 2;
-  const signedInPhone = myRegData?.prefill?.phone || getUserPhone() || '';
+  const rawSignedInPhone = myRegData?.prefill?.phone || getUserPhone() || '';
+  const signedInPhone = rawSignedInPhone.replace(/^\+?91/, '');
 
   const selectedReviewCourse = useMemo(() => {
     if (!existingReg?.selectedPathwayId) return null;
@@ -445,6 +454,8 @@ export default function InternshipPage() {
 
   const handleSignOut = () => {
     logout();
+    dispatch(logoutAction());
+    dispatch(apiSlice.util.resetApiState());
     setAuthed(false);
     setSessionExpiredMsg('');
     setIsEditing(false);
@@ -469,6 +480,7 @@ export default function InternshipPage() {
   };
 
   const handleAuthSuccess = () => {
+    hasHydratedRef.current = false;
     setAuthed(true);
     setSessionExpiredMsg('');
     toast.success('Phone verified. Complete your registration below.');
