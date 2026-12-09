@@ -400,11 +400,26 @@ export default function InternshipPage() {
     }
     if (watchedProgramId === 'opt_bsc_pcm') {
       if (!watchedStreamId) return [];
-      return internshipCourses.filter(
-        (c) =>
-          c.streamGroup === 'SCIENCE_PCM' &&
-          (c.eligibleStreamIds.length === 0 || c.eligibleStreamIds.includes(watchedStreamId))
-      );
+      const subjectName =
+        watchedStreamId === 'str_bsc_phy'
+          ? 'Physics'
+          : watchedStreamId === 'str_bsc_math'
+          ? 'Mathematics'
+          : watchedStreamId === 'str_bsc_chem'
+          ? 'Chemistry'
+          : '';
+      return internshipCourses.filter((c) => {
+        if (c.streamGroup !== 'SCIENCE_PCM' && c.streamGroup !== 'SCIENCE') return false;
+        if (c.eligibleStreamIds.includes(watchedStreamId)) return true;
+        if (subjectName && c.subject === subjectName) return true;
+        if (
+          subjectName &&
+          c.title.toLowerCase().includes(subjectName.toLowerCase())
+        ) {
+          return true;
+        }
+        return false;
+      });
     }
     return internshipCourses;
   }, [internshipCourses, watchedProgramId, watchedStreamId]);
