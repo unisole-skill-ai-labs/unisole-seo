@@ -18,12 +18,13 @@ import { initiatePathwayPayment } from '../utils/pathwayPayment';
 import { getLmsUrl, openLmsWithSso } from '../utils/sso';
 import Input from '../components/ui/Input';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '../components/ui/accordion';
+import HowItWorksSection from '../components/internship/HowItWorksSection';
+import WhatYouGetSection from '../components/internship/WhatYouGetSection';
+import ChooseYourPathSection, {
+  type CourseTrackDisplayItem,
+} from '../components/internship/ChooseYourPathSection';
+import CertificateTrustSection from '../components/internship/CertificateTrustSection';
+import PricingAndCtaSections from '../components/internship/PricingAndCtaSections';
 import {
   Command,
   CommandEmpty,
@@ -620,14 +621,56 @@ export default function InternshipPage() {
   const stepLabel =
     activeStep === 1 ? 'Step 1 of 3 · Mobile verification' : activeStep === 2 ? 'Step 2 of 3 · Your details' : 'Step 3 of 3 · Review & pay';
 
+  const courseDisplayTracks: CourseTrackDisplayItem[] = useMemo(
+    () =>
+      INTERNSHIP_COURSE_OPTIONS.map((opt) => {
+        const [shortLabel, subtitle] = opt.label.split(' – ');
+        return {
+          key: opt.key,
+          shortLabel: shortLabel || opt.label,
+          subtitle: subtitle || 'Applied 120-hour project',
+        };
+      }),
+    [INTERNSHIP_COURSE_OPTIONS]
+  );
+
+  const heroDurationValue = useMemo(() => {
+    const raw = internshipCourses[0]?.duration || '';
+    const match = raw.match(/(\d+[–-]\d+)\s*Weeks?/i);
+    return match ? `${match[1]} wks` : '8–10 wks';
+  }, [internshipCourses]);
+
+  const heroPricePaise = internshipCourses[0]?.pricePaise ?? totalPaise;
+  const heroPriceDisplay = formatRupees(heroPricePaise, heroPricePaise % 100 === 0 ? 0 : 2);
+
+  const scrollToRegister = () => {
+    const cardEl = document.getElementById('register');
+    if (!cardEl) return;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    cardEl.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    if (activeStep === 1) {
+      window.setTimeout(() => {
+        const firstInput = cardEl.querySelector<HTMLInputElement>(
+          'input:not([type="hidden"]):not([disabled])'
+        );
+        firstInput?.focus({ preventScroll: true });
+      }, reducedMotion ? 0 : 250);
+    }
+  };
+
   return (
     <div
-      className="min-h-screen bg-[#fbfbfd] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col antialiased"
+      className="min-h-screen bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col antialiased"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif' }}
     >
-      {/* Minimal Header */}
-      <header className="sticky top-0 z-40 h-14 border-b border-zinc-200/70 dark:border-zinc-800/70 bg-[#fbfbfd]/80 dark:bg-zinc-950/80 backdrop-blur-md">
-        <div className="max-w-3xl mx-auto h-full px-4 flex items-center justify-between gap-4">
+      {/* 1. Minimal Header */}
+      <header className="sticky top-0 z-40 h-14 border-b border-zinc-200/70 dark:border-zinc-800/70 bg-[#fbfbfd]/85 dark:bg-zinc-950/85 backdrop-blur-md">
+        <div className="max-w-[1120px] mx-auto h-full px-4 flex items-center justify-between gap-4">
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 hover:opacity-80 transition-opacity min-h-[44px]"
@@ -697,59 +740,93 @@ export default function InternshipPage() {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[520px] mx-auto px-4 pt-6 sm:pt-10 pb-14">
-        {/* Page Heading */}
-        <div className="mb-6">
-          <h1 className="text-[32px] sm:text-[38px] font-semibold tracking-[-0.02em] leading-[1.12] text-zinc-900 dark:text-zinc-50">
-            Internship Registration
-          </h1>
-          <p className="mt-2 text-[15px] sm:text-base text-muted-foreground">
-            120-hour industrial training cum internship
-          </p>
-        </div>
+      <main className="flex-1">
+        {/* 2. Hero + Registration Card (#fbfbfd tint + 1px hairline border) */}
+        <section className="bg-[#fbfbfd] dark:bg-zinc-950 border-b border-zinc-200/70 dark:border-zinc-800/70">
+          <div className="max-w-[1120px] mx-auto px-4 pt-6 pb-12 sm:py-12 lg:py-16">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_480px] gap-8 lg:gap-12 items-start">
+              {/* Left Column: Headline, Subline & Facts Row */}
+              <div className="space-y-5 lg:pt-6">
+                <p className="text-xs sm:text-sm font-medium text-muted-foreground">
+                  Industrial Training cum Internship
+                </p>
+                <h1 className="text-[clamp(2.25rem,4.5vw,4rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-zinc-900 dark:text-zinc-50">
+                  Learn by building. Get certified.
+                </h1>
+                <p className="text-[15px] sm:text-[18px] text-muted-foreground leading-relaxed max-w-lg">
+                  120 hours of live mentorship, a real project, and a verified certificate.
+                </p>
 
-        {/* Step Indicator */}
-        {!existingEnrollment && (
-          <div className="mb-5 space-y-2" aria-label="Registration progress">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{stepLabel}</span>
-              <div className="flex items-center gap-1.5" aria-hidden="true">
-                {[1, 2, 3].map((stepNum) => (
-                  <span
-                    key={stepNum}
-                    className={cn(
-                      'h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none',
-                      activeStep === stepNum
-                        ? 'w-4 bg-zinc-900 dark:bg-zinc-100'
-                        : activeStep > stepNum
-                        ? 'w-1.5 bg-zinc-900/60 dark:bg-zinc-100/60'
-                        : 'w-1.5 bg-zinc-300 dark:bg-zinc-700'
-                    )}
-                  />
-                ))}
+                {/* 4-item hairline-divided Facts Row */}
+                <dl className="pt-3 sm:pt-5 grid grid-cols-2 sm:grid-cols-4 gap-y-4 border-t border-zinc-200/70 dark:border-zinc-800/80">
+                  <div className="pr-4 sm:border-r sm:border-zinc-200/80 dark:sm:border-zinc-800">
+                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 tabular-nums">
+                      120 hrs
+                    </dt>
+                    <dd className="text-xs text-muted-foreground mt-0.5">Live training</dd>
+                  </div>
+                  <div className="pl-4 sm:px-4 border-l border-zinc-200/80 dark:border-zinc-800 sm:border-l-0 sm:border-r">
+                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 tabular-nums">
+                      {heroDurationValue}
+                    </dt>
+                    <dd className="text-xs text-muted-foreground mt-0.5">Flexible duration</dd>
+                  </div>
+                  <div className="pr-4 sm:px-4 sm:border-r sm:border-zinc-200/80 dark:sm:border-zinc-800">
+                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 tabular-nums">
+                      1 project
+                    </dt>
+                    <dd className="text-xs text-muted-foreground mt-0.5">Real-world</dd>
+                  </div>
+                  <div className="pl-4 border-l border-zinc-200/80 dark:border-zinc-800 sm:border-l-0">
+                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+                      Certified
+                    </dt>
+                    <dd className="text-xs text-muted-foreground mt-0.5">Verified</dd>
+                  </div>
+                </dl>
               </div>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuemin={1}
-              aria-valuemax={3}
-              aria-valuenow={activeStep}
-              aria-label={stepLabel}
-              className="h-1 w-full rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden"
-            >
-              <div
-                className="h-full bg-zinc-900 dark:bg-zinc-100 rounded-full transition-all duration-200 motion-reduce:transition-none"
-                style={{ width: `${(activeStep / 3) * 100}%` }}
-              />
-            </div>
-          </div>
-        )}
 
-        {/* Main Registration Card */}
-        <section
-          id="register"
-          className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 sm:p-7"
-        >
+              {/* Right Column: Registration Card (sticky on lg+ with viewport max-height) */}
+              <div
+                id="register"
+                className="w-full max-w-[540px] mx-auto lg:max-w-none lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 sm:p-7 scroll-mt-20"
+              >
+                {/* Step Indicator inside Card */}
+                {!existingEnrollment && !optionsError && (
+                  <div className="mb-5 pb-4 border-b border-zinc-100 dark:border-zinc-800/80 space-y-2" aria-label="Registration progress">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>{stepLabel}</span>
+                      <div className="flex items-center gap-1.5" aria-hidden="true">
+                        {[1, 2, 3].map((stepNum) => (
+                          <span
+                            key={stepNum}
+                            className={cn(
+                              'h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none',
+                              activeStep === stepNum
+                                ? 'w-4 bg-zinc-900 dark:bg-zinc-100'
+                                : activeStep > stepNum
+                                ? 'w-1.5 bg-zinc-900/60 dark:bg-zinc-100/60'
+                                : 'w-1.5 bg-zinc-300 dark:bg-zinc-700'
+                            )}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-valuemin={1}
+                      aria-valuemax={3}
+                      aria-valuenow={activeStep}
+                      aria-label={stepLabel}
+                      className="h-1 w-full rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden"
+                    >
+                      <div
+                        className="h-full bg-zinc-900 dark:bg-zinc-100 rounded-full transition-all duration-200 motion-reduce:transition-none"
+                        style={{ width: `${(activeStep / 3) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
           {optionsError ? (
             <div className="space-y-4">
               <Alert variant="destructive" className="rounded-xl">
@@ -1500,71 +1577,35 @@ export default function InternshipPage() {
               </Form>
             </div>
           )}
+              </div>
+            </div>
+          </div>
         </section>
 
-        {/* Below-Card Section 1: Compact What's Included */}
-        <section className="mt-10 space-y-3" aria-label="What is included">
-          <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            What&apos;s included
-          </h2>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-zinc-700 dark:text-zinc-300">
-            <li className="flex items-center gap-2">
-              <Check className="w-4 h-4 text-zinc-500 shrink-0" />
-              <span>120-hour live mentorship</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Check className="w-4 h-4 text-zinc-500 shrink-0" />
-              <span>Applied stream-specific project</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Check className="w-4 h-4 text-zinc-500 shrink-0" />
-              <span>Logbook, report &amp; viva prep</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Check className="w-4 h-4 text-zinc-500 shrink-0" />
-              <span>Verified completion certificate</span>
-            </li>
-          </ul>
-        </section>
+        {/* 3. How it works (white) */}
+        <HowItWorksSection />
 
-        {/* Below-Card Section 2: Compact FAQ */}
-        <section className="mt-10" aria-label="Frequently asked questions">
-          <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
-            Questions
-          </h2>
-          <Accordion type="single" collapsible className="w-full">
-            <AccordionItem value="eligible">
-              <AccordionTrigger className="text-sm font-medium text-left">
-                Who is eligible for this program?
-              </AccordionTrigger>
-              <AccordionContent className="text-sm text-muted-foreground">
-                Undergraduate students across BA, B.Com, BBA, BCA, B.Sc. (Physics, Mathematics, Chemistry, Medical), and Biotechnology completing their 120-hour internship.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="duration">
-              <AccordionTrigger className="text-sm font-medium text-left">
-                What is the duration and format?
-              </AccordionTrigger>
-              <AccordionContent className="text-sm text-muted-foreground">
-                120 hours across 8–10 weeks with live online classes, guided project execution, weekly logbooks, and viva preparation.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="other">
-              <AccordionTrigger className="text-sm font-medium text-left">
-                What if my college isn&apos;t listed?
-              </AccordionTrigger>
-              <AccordionContent className="text-sm text-muted-foreground">
-                Select &ldquo;Other (my college is not listed)&rdquo; in the college picker and enter your full college name.
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        </section>
+        {/* 4. What you'll get (#f5f5f7) */}
+        <WhatYouGetSection />
 
-        {/* Minimal Footer */}
-        <footer className="mt-10 pt-6 border-t border-zinc-200/70 dark:border-zinc-800/70 text-xs text-muted-foreground flex items-center justify-between gap-4">
-          <span>Unisole Skill AI Labs</span>
-          <span>₹988.00 incl. 18% GST</span>
-        </footer>
+        {/* 5. Choose your path (white) */}
+        <ChooseYourPathSection tracks={courseDisplayTracks} />
+
+        {/* 6. Certificate & Trust (#f5f5f7) */}
+        <CertificateTrustSection collegeCount={colleges.length} />
+
+        {/* 7 & 8. Pricing (white), FAQ (#f5f5f7), Final CTA (white) & Footer */}
+        <PricingAndCtaSections
+          priceDisplay={heroPriceDisplay}
+          ctaLabel={
+            existingEnrollment
+              ? 'View enrollment'
+              : existingReg
+              ? 'Complete registration'
+              : 'Register now'
+          }
+          onRegisterClick={scrollToRegister}
+        />
       </main>
     </div>
   );
