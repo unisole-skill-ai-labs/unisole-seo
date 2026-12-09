@@ -319,6 +319,7 @@ export const apiSlice = createApi({
       streamName?: string | null;
       yearOfStudy: number;
       selectedPathwayId?: string | null;
+      customProjectTitle?: string | null;
     }>({
       query: (body) => ({
         url: '/api/internship/register',

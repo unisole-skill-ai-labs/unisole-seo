@@ -99,9 +99,20 @@ const internshipFormSchema = z
     streamId: z.string().optional(),
     customStreamName: z.string().trim().max(150, 'Branch name must be 150 characters or fewer.').optional(),
     yearOfStudy: z.string().min(1, 'Please select your study year.'),
-    selectedPathwayId: z.string().min(1, 'Please select an internship course to pursue.'),
+    selectedPathwayId: z.string().min(1, 'Please select an internship project/course to pursue.'),
+    customProjectTitle: z.string().trim().max(200, 'Project topic must be 200 characters or fewer.').optional(),
   })
   .superRefine((val, ctx) => {
+    if (val.selectedPathwayId === 'other_project') {
+      const len = (val.customProjectTitle || '').trim().length;
+      if (len < 2 || len > 200) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['customProjectTitle'],
+          message: 'Please enter your preferred project topic (2 to 200 characters).',
+        });
+      }
+    }
     if (val.collegeId === 'other') {
       const len = (val.customCollegeName || '').trim().length;
       if (len < 2 || len > 150) {
@@ -158,6 +169,7 @@ export default function InternshipPage() {
       customStreamName: '',
       yearOfStudy: '',
       selectedPathwayId: '',
+      customProjectTitle: '',
     },
   });
 
@@ -231,6 +243,7 @@ export default function InternshipPage() {
       customStreamName: '',
       yearOfStudy: '',
       selectedPathwayId: '',
+      customProjectTitle: '',
     };
 
     if (reg) {
@@ -253,7 +266,12 @@ export default function InternshipPage() {
         nextValues.customStreamName = reg.streamName;
       }
       nextValues.yearOfStudy = String(reg.yearOfStudy);
-      nextValues.selectedPathwayId = reg.selectedPathwayId || '';
+      if (reg.selectedPathwayId === 'pwy_int_custom_project') {
+        nextValues.selectedPathwayId = 'other_project';
+        nextValues.customProjectTitle = reg.selectedPathwayTitle || '';
+      } else {
+        nextValues.selectedPathwayId = reg.selectedPathwayId || '';
+      }
     } else if (pre) {
       if (pre.collegeId) {
         nextValues.collegeId = pre.collegeId;
@@ -304,22 +322,37 @@ export default function InternshipPage() {
       return internshipCourses.filter((c) => c.streamGroup === 'CS_IT');
     }
     const filtered = internshipCourses.filter((c) => {
-      if (!c.eligibleProgramIds.includes(watchedProgramId)) return false;
-      if (watchedStreamId && c.excludeStreamIds.includes(watchedStreamId)) return false;
-      if (
-        watchedProgramId === 'prg_bsc' &&
-        c.eligibleStreamIds.length > 0 &&
-        (!watchedStreamId || !c.eligibleStreamIds.includes(watchedStreamId))
-      ) {
+      if (c.eligibleProgramIds.length > 0 && !c.eligibleProgramIds.includes(watchedProgramId)) {
         return false;
+      }
+      if (watchedStreamId && c.excludeStreamIds.includes(watchedStreamId)) {
+        return false;
+      }
+      if (watchedProgramId === 'prg_bsc' && c.eligibleStreamIds.length > 0) {
+        if (watchedStreamId) {
+          return c.eligibleStreamIds.includes(watchedStreamId);
+        }
+        // When B.Sc. stream is not yet chosen, default to Physics/Math/Chemistry
+        return c.streamGroup === 'SCIENCE_PCM';
       }
       return true;
     });
     return filtered.length > 0 ? filtered : internshipCourses;
   }, [internshipCourses, watchedProgramId, watchedStreamId, isOtherProgram]);
 
+  const allowsCustomProject = useMemo(() => {
+    if (isOtherProgram || !watchedProgramId) return true;
+    return (
+      ['prg_bcom', 'prg_bba', 'prg_mcom', 'prg_bca', 'prg_pgdca', 'prg_btech'].includes(
+        watchedProgramId
+      ) ||
+      (watchedProgramId === 'prg_bsc' && watchedStreamId === 'str_bsc_cs')
+    );
+  }, [watchedProgramId, watchedStreamId, isOtherProgram]);
+
   useEffect(() => {
     if (!eligibleInternshipCourses.length) return;
+    if (watchedPathwayId === 'other_project' && allowsCustomProject) return;
     const stillValid = eligibleInternshipCourses.some((c) => c.pathwayId === watchedPathwayId);
     if (!stillValid) {
       if (eligibleInternshipCourses.length === 1) {
@@ -330,7 +363,7 @@ export default function InternshipPage() {
         form.setValue('selectedPathwayId', '', { shouldValidate: false });
       }
     }
-  }, [eligibleInternshipCourses, watchedPathwayId, form]);
+  }, [eligibleInternshipCourses, watchedPathwayId, allowsCustomProject, form]);
 
   const existingReg = myRegData?.registration;
   const existingEnrollment = myRegData?.enrollment;
@@ -367,6 +400,10 @@ export default function InternshipPage() {
           values.streamId === 'other_stream' ? (values.customStreamName || '').trim() || null : null,
         yearOfStudy: Number(values.yearOfStudy),
         selectedPathwayId: values.selectedPathwayId,
+        customProjectTitle:
+          values.selectedPathwayId === 'other_project'
+            ? (values.customProjectTitle || '').trim()
+            : null,
       }).unwrap();
 
       setIsEditing(false);
@@ -1376,11 +1413,73 @@ export default function InternshipPage() {
                                   </button>
                                 );
                               })}
+
+                              {allowsCustomProject && (
+                                <button
+                                  type="button"
+                                  data-testid="course-option-other_project"
+                                  onClick={() => field.onChange('other_project')}
+                                  className={cn(
+                                    'w-full text-left rounded-xl border p-4 transition-all',
+                                    field.value === 'other_project'
+                                      ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
+                                      : 'border-border bg-background hover:border-primary/40'
+                                  )}
+                                >
+                                  <div className="flex items-center justify-between gap-3">
+                                    <div>
+                                      <p className="font-bold text-sm sm:text-base text-foreground">
+                                        Other (Specify your preferred project topic)
+                                      </p>
+                                      <p className="text-xs text-muted-foreground mt-0.5">
+                                        Propose a custom 120-hour project area in your domain
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <span className="text-xs font-bold font-mono text-foreground bg-secondary px-2 py-1 rounded-md">
+                                        ₹988
+                                      </span>
+                                      <div
+                                        className={cn(
+                                          'w-5 h-5 rounded-full border flex items-center justify-center',
+                                          field.value === 'other_project'
+                                            ? 'border-primary bg-primary text-primary-foreground'
+                                            : 'border-muted-foreground/40'
+                                        )}
+                                      >
+                                        {field.value === 'other_project' && <Check className="w-3 h-3" />}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </button>
+                              )}
                             </div>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
+
+                      {watchedPathwayId === 'other_project' && (
+                        <FormField
+                          control={form.control}
+                          name="customProjectTitle"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>
+                                Preferred Project Topic <span className="text-destructive">*</span>
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="Enter your preferred project topic"
+                                  data-testid="custom-project-input"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      )}
 
                       {/* Desktop submit + Mobile sticky full-width submit bar */}
                       <div className="fixed bottom-0 left-0 right-0 z-30 p-3 bg-background/95 backdrop-blur-md border-t border-border sm:static sm:p-0 sm:bg-transparent sm:border-0">
