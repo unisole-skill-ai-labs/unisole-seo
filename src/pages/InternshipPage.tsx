@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import MobileOtpAuth from '../components/MobileOtpAuth';
 import { initiatePathwayPayment } from '../utils/pathwayPayment';
+import { getLmsUrl, openLmsWithSso } from '../utils/sso';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
@@ -976,15 +977,27 @@ export default function InternshipPage() {
                           {existingEnrollment.paymentId ? ` · Payment: ${existingEnrollment.paymentId}` : ''}
                         </p>
                       )}
-                      <a
-                        href={import.meta.env.VITE_LMS_URL || 'https://lms.unisole.org'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 transition-colors"
+                      <Button
+                        type="button"
+                        variant="brand"
+                        size="lg"
+                        onClick={() => openLmsWithSso('/dashboard')}
+                        className="w-full sm:w-auto min-h-[48px] font-bold"
                       >
                         <span>Open Learning Portal (LMS)</span>
                         <ExternalLink className="w-4 h-4" />
-                      </a>
+                      </Button>
+                      <p className="text-[11px] text-muted-foreground">
+                        Portal:{' '}
+                        <a
+                          href={getLmsUrl()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-foreground"
+                        >
+                          {getLmsUrl()}
+                        </a>
+                      </p>
                     </div>
                   ) : (
                     <div className="flex flex-col sm:flex-row gap-3">
