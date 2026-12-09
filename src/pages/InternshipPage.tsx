@@ -51,15 +51,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../components/ui/select';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '../components/ui/sheet';
 import { Skeleton } from '../components/ui/skeleton';
+import ProgramInfoSheet from '../components/internship/ProgramInfoSheet';
 import {
   apiSlice,
   useGetInternshipOptionsQuery,
@@ -640,8 +633,36 @@ export default function InternshipPage() {
     return match ? `${match[1]} wks` : '8–10 wks';
   }, [internshipCourses]);
 
-  const heroPricePaise = internshipCourses[0]?.pricePaise ?? totalPaise;
+  const heroDurationLabel = useMemo(() => {
+    const raw = internshipCourses[0]?.duration || '';
+    const match = raw.match(/(\d+[–-]\d+\s*Weeks?)/i);
+    return match ? match[1].toLowerCase() : '8–10 weeks';
+  }, [internshipCourses]);
+
+  const heroBasePaise = selectedReviewCourse?.basePaise ?? internshipCourses[0]?.basePaise ?? basePaise;
+  const heroGstPaise = selectedReviewCourse?.gstPaise ?? internshipCourses[0]?.gstPaise ?? gstPaise;
+  const heroPricePaise = selectedReviewCourse?.pricePaise ?? internshipCourses[0]?.pricePaise ?? totalPaise;
   const heroPriceDisplay = formatRupees(heroPricePaise, heroPricePaise % 100 === 0 ? 0 : 2);
+
+  const scrollToRegister = () => {
+    const cardEl = document.getElementById('register');
+    if (!cardEl) return;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    cardEl.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    if (activeStep === 1) {
+      window.setTimeout(() => {
+        const firstInput = cardEl.querySelector<HTMLInputElement>(
+          'input:not([type="hidden"]):not([disabled])'
+        );
+        firstInput?.focus({ preventScroll: true });
+      }, reducedMotion ? 0 : 250);
+    }
+  };
 
   const HOW_IT_WORKS_STEPS = [
     { num: '01', title: 'Verify mobile', desc: '4-digit WhatsApp code' },
@@ -673,48 +694,13 @@ export default function InternshipPage() {
           </Link>
 
           <div className="flex items-center gap-4">
-            <Sheet>
-              <SheetTrigger asChild>
-                <button
-                  type="button"
-                  className="text-xs sm:text-sm font-medium text-[var(--int-muted)] hover:text-[var(--int-primary)] transition-colors min-h-[44px] inline-flex items-center cursor-pointer"
-                >
-                  Program Info
-                </button>
-              </SheetTrigger>
-              <SheetContent side="right" className="overflow-y-auto">
-                <SheetHeader>
-                  <SheetTitle>Industrial Training cum Internship</SheetTitle>
-                  <SheetDescription>
-                    120-hour structured programme aligned with NEP-2020 and university internship guidelines.
-                  </SheetDescription>
-                </SheetHeader>
-                <div className="mt-6 space-y-5 text-sm">
-                  <div className="space-y-1.5">
-                    <p className="font-semibold text-foreground">Duration &amp; Format</p>
-                    <p className="text-muted-foreground leading-relaxed">
-                      120 hours across 8–10 weeks combining live interactive mentorship, real-world applied projects, weekly logbook tracking, report writing, and viva preparation.
-                    </p>
-                  </div>
-                  <div className="space-y-1.5">
-                    <p className="font-semibold text-foreground">Available Streams</p>
-                    <ul className="space-y-1.5 text-muted-foreground">
-                      <li>• BA (Arts &amp; Humanities): Field research &amp; community resilience</li>
-                      <li>• B.Com &amp; BBA: Entrepreneurship, MSME growth &amp; business development</li>
-                      <li>• BCA / CS: Machine learning engineering &amp; applied AI projects</li>
-                      <li>• B.Sc. (Physics, Maths, Chemistry): Scientific ML &amp; computational science</li>
-                      <li>• B.Sc. Medical &amp; Biotechnology: Applied life-science projects</li>
-                    </ul>
-                  </div>
-                  <div className="space-y-1.5">
-                    <p className="font-semibold text-foreground">Programme Fee</p>
-                    <p className="text-muted-foreground leading-relaxed">
-                      ₹988.00 per student (₹837.29 base fee + 18% GST of ₹150.71). Covers live classes, project guidance, logbook/report review, viva preparation, learning materials, and a verifiable completion certificate.
-                    </p>
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
+            <ProgramInfoSheet
+              durationLabel={heroDurationLabel}
+              baseDisplay={formatRupees(heroBasePaise)}
+              gstDisplay={formatRupees(heroGstPaise)}
+              totalDisplay={heroPriceDisplay}
+              onRegisterClick={scrollToRegister}
+            />
 
             <Link
               to="/"
