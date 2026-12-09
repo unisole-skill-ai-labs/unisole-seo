@@ -249,6 +249,24 @@ export const apiSlice = createApi({
         streams: Array<{ id: string; name: string; sortOrder: number }>;
       }>;
       yearOptions: Array<{ value: number; label: string }>;
+      internshipCourses: Array<{
+        pathwayId: string;
+        slug: string;
+        title: string;
+        description: string;
+        pricePaise: number;
+        mrpPaise: number;
+        basePaise: number;
+        gstPaise: number;
+        gstRate: number;
+        duration: string;
+        streamGroup: string;
+        streamLabel: string;
+        eligibleProgramIds: string[];
+        eligibleStreamIds: string[];
+        excludeStreamIds: string[];
+        highlights: string[];
+      }>;
     }, void>({
       query: () => '/api/internship/options',
     }),
@@ -263,8 +281,19 @@ export const apiSlice = createApi({
         streamId: string | null;
         streamName: string | null;
         yearOfStudy: number;
+        selectedPathwayId: string | null;
+        selectedPathwayTitle: string | null;
         createdAt: string;
         updatedAt: string;
+      } | null;
+      enrollment: {
+        enrollmentId: string;
+        pathwayId: string;
+        orderId: string | null;
+        paymentId: string | null;
+        enrolledAt: string | null;
+        orderNumber: string | null;
+        totalPaise: number | null;
       } | null;
       prefill: {
         name: string;
@@ -289,6 +318,7 @@ export const apiSlice = createApi({
       streamId?: string | null;
       streamName?: string | null;
       yearOfStudy: number;
+      selectedPathwayId?: string | null;
     }>({
       query: (body) => ({
         url: '/api/internship/register',

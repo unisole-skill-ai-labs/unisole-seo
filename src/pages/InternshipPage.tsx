@@ -16,17 +16,22 @@ import {
   CheckCircle2,
   ChevronsUpDown,
   ClipboardCheck,
+  Clock,
   Code2,
+  CreditCard,
+  ExternalLink,
   FileText,
   HelpCircle,
   Loader2,
   Mic,
+  Pencil,
   Phone,
   RefreshCw,
   Rocket,
   Video,
 } from 'lucide-react';
 import MobileOtpAuth from '../components/MobileOtpAuth';
+import { initiatePathwayPayment } from '../utils/pathwayPayment';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
@@ -94,6 +99,7 @@ const internshipFormSchema = z
     streamId: z.string().optional(),
     customStreamName: z.string().trim().max(150, 'Branch name must be 150 characters or fewer.').optional(),
     yearOfStudy: z.string().min(1, 'Please select your study year.'),
+    selectedPathwayId: z.string().min(1, 'Please select an internship course to pursue.'),
   })
   .superRefine((val, ctx) => {
     if (val.collegeId === 'other') {
@@ -135,6 +141,8 @@ export default function InternshipPage() {
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string>('');
   const [collegeOpen, setCollegeOpen] = useState<boolean>(false);
   const [collegeSearch, setCollegeSearch] = useState<string>('');
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [isPaying, setIsPaying] = useState<boolean>(false);
 
   const hasHydratedRef = useRef<boolean>(false);
 
@@ -149,6 +157,7 @@ export default function InternshipPage() {
       streamId: '',
       customStreamName: '',
       yearOfStudy: '',
+      selectedPathwayId: '',
     },
   });
 
@@ -192,6 +201,7 @@ export default function InternshipPage() {
 
   const colleges = optionsData?.colleges ?? [];
   const programs = optionsData?.programs ?? [];
+  const internshipCourses = optionsData?.internshipCourses ?? [];
   const yearOptions = (
     optionsData?.yearOptions ?? [
       { value: 1, label: '1st Year' },
@@ -220,6 +230,7 @@ export default function InternshipPage() {
       streamId: '',
       customStreamName: '',
       yearOfStudy: '',
+      selectedPathwayId: '',
     };
 
     if (reg) {
@@ -242,6 +253,7 @@ export default function InternshipPage() {
         nextValues.customStreamName = reg.streamName;
       }
       nextValues.yearOfStudy = String(reg.yearOfStudy);
+      nextValues.selectedPathwayId = reg.selectedPathwayId || '';
     } else if (pre) {
       if (pre.collegeId) {
         nextValues.collegeId = pre.collegeId;
@@ -267,6 +279,7 @@ export default function InternshipPage() {
   const watchedCollegeId = form.watch('collegeId');
   const watchedProgramId = form.watch('programId');
   const watchedStreamId = form.watch('streamId');
+  const watchedPathwayId = form.watch('selectedPathwayId');
 
   const selectedCollege = useMemo(
     () => colleges.find((c) => c.id === watchedCollegeId) || null,
@@ -282,8 +295,46 @@ export default function InternshipPage() {
   const isOtherCollege = watchedCollegeId === 'other';
   const isOtherProgram = selectedProgram?.code === 'OTHER' || watchedProgramId === 'prg_other';
 
+  const eligibleInternshipCourses = useMemo(() => {
+    if (!internshipCourses.length) return [];
+    if (!watchedProgramId || isOtherProgram) {
+      return internshipCourses;
+    }
+    if (watchedProgramId === 'prg_bsc' && watchedStreamId === 'str_bsc_cs') {
+      return internshipCourses.filter((c) => c.streamGroup === 'CS_IT');
+    }
+    const filtered = internshipCourses.filter((c) => {
+      if (!c.eligibleProgramIds.includes(watchedProgramId)) return false;
+      if (watchedStreamId && c.excludeStreamIds.includes(watchedStreamId)) return false;
+      if (
+        watchedProgramId === 'prg_bsc' &&
+        c.eligibleStreamIds.length > 0 &&
+        (!watchedStreamId || !c.eligibleStreamIds.includes(watchedStreamId))
+      ) {
+        return false;
+      }
+      return true;
+    });
+    return filtered.length > 0 ? filtered : internshipCourses;
+  }, [internshipCourses, watchedProgramId, watchedStreamId, isOtherProgram]);
+
+  useEffect(() => {
+    if (!eligibleInternshipCourses.length) return;
+    const stillValid = eligibleInternshipCourses.some((c) => c.pathwayId === watchedPathwayId);
+    if (!stillValid) {
+      if (eligibleInternshipCourses.length === 1) {
+        form.setValue('selectedPathwayId', eligibleInternshipCourses[0].pathwayId, {
+          shouldValidate: false,
+        });
+      } else if (watchedPathwayId) {
+        form.setValue('selectedPathwayId', '', { shouldValidate: false });
+      }
+    }
+  }, [eligibleInternshipCourses, watchedPathwayId, form]);
+
   const existingReg = myRegData?.registration;
-  const activeStep = !authed ? 1 : existingReg ? 3 : 2;
+  const existingEnrollment = myRegData?.enrollment;
+  const activeStep = !authed ? 1 : existingReg && !isEditing ? 3 : 2;
 
   const scrollToRegister = () => {
     document.getElementById('register')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -315,11 +366,13 @@ export default function InternshipPage() {
         streamName:
           values.streamId === 'other_stream' ? (values.customStreamName || '').trim() || null : null,
         yearOfStudy: Number(values.yearOfStudy),
+        selectedPathwayId: values.selectedPathwayId,
       }).unwrap();
 
+      setIsEditing(false);
       hasHydratedRef.current = false;
       await refetchMyReg();
-      toast.success('Registration saved successfully!');
+      toast.success('Details saved! Review your selection and complete the ₹988 program fee.');
     } catch (err: any) {
       if (err?.status === 401) {
         setAuthed(false);
@@ -333,6 +386,48 @@ export default function InternshipPage() {
         err?.data?.error || err?.data?.message || 'Could not save your registration. Please try again.';
       toast.error(errMsg);
     }
+  };
+
+  const handlePayProgramFee = async () => {
+    if (!existingReg?.selectedPathwayId) {
+      setIsEditing(true);
+      toast.error('Please select an internship course first.');
+      return;
+    }
+
+    const course =
+      internshipCourses.find((c) => c.pathwayId === existingReg.selectedPathwayId) || null;
+    const pathwayTitle =
+      existingReg.selectedPathwayTitle || course?.title || '120-Hour Internship Program';
+
+    setIsPaying(true);
+    await initiatePathwayPayment({
+      pathway: {
+        id: existingReg.selectedPathwayId,
+        title: pathwayTitle,
+        price: Math.round((course?.pricePaise || 98800) / 100),
+        duration: course?.duration || '120 Hours (8–10 Weeks)',
+      },
+      student: {
+        name: myRegData?.prefill?.name || 'Student',
+        phone: myRegData?.prefill?.phone || '',
+        collegeName: existingReg.collegeName,
+        branch: existingReg.streamName || existingReg.programName,
+        yearOfStudy: yearLabel(existingReg.yearOfStudy),
+      },
+      onSuccess: async () => {
+        setIsPaying(false);
+        toast.success('Program fee paid & enrollment confirmed!');
+        await refetchMyReg();
+      },
+      onError: (errMsg) => {
+        setIsPaying(false);
+        toast.error(errMsg || 'Payment failed. Please try again.');
+      },
+      onDismiss: () => {
+        setIsPaying(false);
+      },
+    });
   };
 
   const yearLabel = (yr: number) => {
@@ -612,8 +707,8 @@ export default function InternshipPage() {
             <nav aria-label="Registration progress" className="grid grid-cols-3 gap-2">
               {[
                 { num: 1, label: 'Login' },
-                { num: 2, label: 'Details' },
-                { num: 3, label: 'Done' },
+                { num: 2, label: 'Details & Course' },
+                { num: 3, label: 'Review & Pay' },
               ].map((s) => {
                 const isDone = activeStep > s.num;
                 const isCurrent = activeStep === s.num;
@@ -707,32 +802,72 @@ export default function InternshipPage() {
                   </Button>
                 </CardContent>
               </Card>
-            ) : existingReg ? (
+            ) : existingReg && !isEditing ? (
               <Card
                 variant="bordered"
                 data-testid="internship-confirmation"
-                className="bg-card border-emerald-200 dark:border-emerald-900/60 shadow-sm"
+                className={cn(
+                  'bg-card shadow-sm',
+                  existingEnrollment
+                    ? 'border-emerald-200 dark:border-emerald-900/60'
+                    : 'border-primary/30'
+                )}
               >
                 <CardHeader className="p-6 border-b border-border">
-                  <div className="flex items-start gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-6 h-6" />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <CardTitle className="text-xl font-bold">
-                          Registration Confirmed
-                        </CardTitle>
-                        <Badge variant="emerald" size="md">Registered</Badge>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={cn(
+                          'w-11 h-11 rounded-xl flex items-center justify-center shrink-0',
+                          existingEnrollment
+                            ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-primary/10 text-primary'
+                        )}
+                      >
+                        {existingEnrollment ? (
+                          <CheckCircle2 className="w-6 h-6" />
+                        ) : (
+                          <ClipboardCheck className="w-6 h-6" />
+                        )}
                       </div>
-                      <CardDescription>
-                        Your details for the 120-hour industrial training cum internship are saved.
-                      </CardDescription>
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <CardTitle className="text-xl font-bold">
+                            {existingEnrollment
+                              ? 'Registration & Enrollment Confirmed'
+                              : 'Review Details & Pay Program Fee'}
+                          </CardTitle>
+                          <Badge variant={existingEnrollment ? 'emerald' : 'amber'} size="md">
+                            {existingEnrollment ? 'Paid & Enrolled' : 'Payment Pending'}
+                          </Badge>
+                        </div>
+                        <CardDescription>
+                          {existingEnrollment
+                            ? 'Your 120-hour internship seat is confirmed. You can access your curriculum in the LMS.'
+                            : 'Verify your details and selected internship course below, edit if needed, or pay the ₹988 program fee.'}
+                        </CardDescription>
+                      </div>
                     </div>
+
+                    {!existingEnrollment && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-testid="edit-registration-btn"
+                        onClick={() => {
+                          hasHydratedRef.current = false;
+                          setIsEditing(true);
+                        }}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit Details</span>
+                      </Button>
+                    )}
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-6">
+                <CardContent className="p-6 space-y-6">
                   <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     {myRegData?.prefill?.name && (
                       <div className="min-w-0">
@@ -769,7 +904,89 @@ export default function InternshipPage() {
                         {yearLabel(existingReg.yearOfStudy)}
                       </dd>
                     </div>
+                    <div className="sm:col-span-2 min-w-0 p-3.5 rounded-xl bg-secondary/50 border border-border">
+                      <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Selected Internship Course (120 Hours · 8–10 Weeks)
+                      </dt>
+                      <dd className="mt-1 font-bold text-foreground break-words">
+                        {existingReg.selectedPathwayTitle || 'Not selected yet — click Edit Details'}
+                      </dd>
+                    </div>
                   </dl>
+
+                  {/* Program Fee Breakdown */}
+                  <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2 text-sm">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span>Base Program Fee</span>
+                      <span className="font-mono">₹837.29</span>
+                    </div>
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span>GST (18%)</span>
+                      <span className="font-mono">₹150.71</span>
+                    </div>
+                    <Separator />
+                    <div className="flex items-center justify-between font-bold text-base text-foreground">
+                      <span>Total Program Fee</span>
+                      <span className="font-mono text-primary">₹988.00</span>
+                    </div>
+                  </div>
+
+                  {existingEnrollment ? (
+                    <div className="space-y-3">
+                      {existingEnrollment.orderNumber && (
+                        <p className="text-xs text-muted-foreground font-mono">
+                          Order: {existingEnrollment.orderNumber}
+                          {existingEnrollment.paymentId ? ` · Payment: ${existingEnrollment.paymentId}` : ''}
+                        </p>
+                      )}
+                      <a
+                        href={import.meta.env.VITE_LMS_URL || 'https://lms.unisole.org'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 transition-colors"
+                      >
+                        <span>Open Learning Portal (LMS)</span>
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        onClick={() => {
+                          hasHydratedRef.current = false;
+                          setIsEditing(true);
+                        }}
+                        className="sm:w-auto min-h-[48px]"
+                      >
+                        <Pencil className="w-4 h-4" />
+                        <span>Edit Details</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="brand"
+                        size="lg"
+                        disabled={isPaying || !existingReg.selectedPathwayId}
+                        data-testid="pay-program-fee-btn"
+                        onClick={handlePayProgramFee}
+                        className="flex-1 min-h-[48px] font-bold text-sm sm:text-base"
+                      >
+                        {isPaying ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Opening Razorpay...</span>
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard className="w-4 h-4" />
+                            <span>Confirm &amp; Pay ₹988 Program Fee</span>
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ) : (
@@ -1089,6 +1306,82 @@ export default function InternshipPage() {
                         )}
                       />
 
+                      {/* 6. Internship Course / Track Selection (Filtered by Program & Stream) */}
+                      <FormField
+                        control={form.control}
+                        name="selectedPathwayId"
+                        render={({ field }) => (
+                          <FormItem className="space-y-3 pt-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <FormLabel>
+                                Select Internship Course / Track <span className="text-destructive">*</span>
+                              </FormLabel>
+                              <Badge variant="brand" size="sm">
+                                Program Fee: ₹988 (Incl. GST)
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3" data-testid="internship-course-list">
+                              {eligibleInternshipCourses.map((course) => {
+                                const isSelected = field.value === course.pathwayId;
+                                return (
+                                  <button
+                                    key={course.pathwayId}
+                                    type="button"
+                                    data-testid={`course-option-${course.pathwayId}`}
+                                    onClick={() => field.onChange(course.pathwayId)}
+                                    className={cn(
+                                      'w-full text-left rounded-xl border p-4 transition-all',
+                                      isSelected
+                                        ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
+                                        : 'border-border bg-background hover:border-primary/40'
+                                    )}
+                                  >
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div className="space-y-1">
+                                        {course.streamLabel && (
+                                          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                                            {course.streamLabel}
+                                          </p>
+                                        )}
+                                        <p className="font-bold text-sm sm:text-base text-foreground leading-snug">
+                                          {course.title}
+                                        </p>
+                                      </div>
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        <span className="text-xs font-bold font-mono text-foreground bg-secondary px-2 py-1 rounded-md">
+                                          ₹{Math.round(course.pricePaise / 100)}
+                                        </span>
+                                        <div
+                                          className={cn(
+                                            'w-5 h-5 rounded-full border flex items-center justify-center',
+                                            isSelected
+                                              ? 'border-primary bg-primary text-primary-foreground'
+                                              : 'border-muted-foreground/40'
+                                          )}
+                                        >
+                                          {isSelected && <Check className="w-3 h-3" />}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+                                      {course.description}
+                                    </p>
+                                    <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                                      <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                                        <Clock className="w-3.5 h-3.5 text-primary" />
+                                        {course.duration}
+                                      </span>
+                                      <span>· Live Mentorship + Logbook + Verified Certificate</span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
                       {/* Desktop submit + Mobile sticky full-width submit bar */}
                       <div className="fixed bottom-0 left-0 right-0 z-30 p-3 bg-background/95 backdrop-blur-md border-t border-border sm:static sm:p-0 sm:bg-transparent sm:border-0">
                         <Button
@@ -1104,10 +1397,8 @@ export default function InternshipPage() {
                               <Loader2 className="w-4 h-4 animate-spin" />
                               <span>Saving registration...</span>
                             </>
-                          ) : existingReg ? (
-                            'Update Registration'
                           ) : (
-                            'Complete Registration'
+                            <span>Review Selection &amp; Proceed to Payment</span>
                           )}
                         </Button>
                       </div>
