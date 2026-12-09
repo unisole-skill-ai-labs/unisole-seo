@@ -6,36 +6,16 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import {
   AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  Award,
-  BookOpen,
-  Briefcase,
-  Building2,
   Check,
   CheckCircle2,
   ChevronsUpDown,
-  ClipboardCheck,
-  Clock,
-  Code2,
-  CreditCard,
   ExternalLink,
-  FileText,
-  HelpCircle,
   Loader2,
-  Mic,
-  Pencil,
-  Phone,
   RefreshCw,
-  Rocket,
-  Video,
 } from 'lucide-react';
 import MobileOtpAuth from '../components/MobileOtpAuth';
 import { initiatePathwayPayment } from '../utils/pathwayPayment';
 import { getLmsUrl, openLmsWithSso } from '../utils/sso';
-import Button from '../components/ui/Button';
-import Badge from '../components/ui/Badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
 import {
@@ -68,7 +48,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../components/ui/select';
-import { Separator } from '../components/ui/separator';
 import {
   Sheet,
   SheetContent,
@@ -83,7 +62,7 @@ import {
   useGetMyInternshipRegistrationQuery,
   useRegisterInternshipMutation,
 } from '../store/apiSlice';
-import { isAuthenticated } from '../utils/auth';
+import { getUserPhone, isAuthenticated, logout } from '../utils/auth';
 import { cn } from '../lib/utils';
 
 const internshipFormSchema = z
@@ -100,7 +79,7 @@ const internshipFormSchema = z
     streamId: z.string().optional(),
     customStreamName: z.string().trim().max(150, 'Branch name must be 150 characters or fewer.').optional(),
     yearOfStudy: z.string().min(1, 'Please select your study year.'),
-    selectedPathwayId: z.string().min(1, 'Please select an internship project/course to pursue.'),
+    selectedPathwayId: z.string().min(1, 'Please select an internship topic.'),
     customProjectTitle: z.string().trim().max(200, 'Project topic must be 200 characters or fewer.').optional(),
   })
   .superRefine((val, ctx) => {
@@ -148,18 +127,30 @@ function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
   el.setAttribute('content', content);
 }
 
+function formatRupees(paise: number, decimals = 2): string {
+  const rupees = paise / 100;
+  return `₹${rupees.toLocaleString('en-IN', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}`;
+}
+
 export default function InternshipPage() {
   const [authed, setAuthed] = useState<boolean>(() => isAuthenticated());
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string>('');
   const [collegeOpen, setCollegeOpen] = useState<boolean>(false);
   const [collegeSearch, setCollegeSearch] = useState<string>('');
+  const [topicOpen, setTopicOpen] = useState<boolean>(false);
+  const [topicSearch, setTopicSearch] = useState<string>('');
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [isPaying, setIsPaying] = useState<boolean>(false);
+  const [isRedirectingLms, setIsRedirectingLms] = useState<boolean>(false);
 
   const hasHydratedRef = useRef<boolean>(false);
 
   const form = useForm<InternshipFormValues>({
     resolver: zodResolver(internshipFormSchema),
+    mode: 'onBlur',
     defaultValues: {
       studentName: '',
       collegeId: '',
@@ -223,7 +214,7 @@ export default function InternshipPage() {
     ],
     []
   );
-  const ALLOWED_BSC_PCM_STREAM_IDS = ['str_bsc_phy', 'str_bsc_math', 'str_bsc_chem'];
+  const ALLOWED_BSC_PCM_STREAM_IDS = useMemo(() => ['str_bsc_phy', 'str_bsc_math', 'str_bsc_chem'], []);
 
   const colleges = optionsData?.colleges ?? [];
   const programs = optionsData?.programs ?? [];
@@ -260,6 +251,18 @@ export default function InternshipPage() {
       customProjectTitle: '',
     };
 
+    const mapToUiCourseKey = (progId?: string | null, strId?: string | null): string => {
+      if (progId === 'prg_ba') return 'opt_ba';
+      if (progId === 'prg_bcom' || progId === 'prg_bba') return 'opt_bcom_bba';
+      if (progId === 'prg_bca') return 'opt_bca';
+      if (progId === 'prg_bsc') {
+        if (strId === 'str_bsc_med') return 'opt_bsc_med';
+        if (strId === 'str_bsc_biotech') return 'opt_biotech';
+        return 'opt_bsc_pcm';
+      }
+      return '';
+    };
+
     if (reg) {
       if (reg.collegeId) {
         nextValues.collegeId = reg.collegeId;
@@ -267,18 +270,6 @@ export default function InternshipPage() {
         nextValues.collegeId = 'other';
         nextValues.customCollegeName = reg.collegeName;
       }
-      const mapToUiCourseKey = (progId?: string | null, strId?: string | null): string => {
-        if (progId === 'prg_ba') return 'opt_ba';
-        if (progId === 'prg_bcom' || progId === 'prg_bba') return 'opt_bcom_bba';
-        if (progId === 'prg_bca') return 'opt_bca';
-        if (progId === 'prg_bsc') {
-          if (strId === 'str_bsc_med') return 'opt_bsc_med';
-          if (strId === 'str_bsc_biotech') return 'opt_biotech';
-          return 'opt_bsc_pcm';
-        }
-        return '';
-      };
-
       nextValues.programId = mapToUiCourseKey(reg.programId, reg.streamId);
       if (nextValues.programId === 'opt_bsc_pcm' && reg.streamId && ALLOWED_BSC_PCM_STREAM_IDS.includes(reg.streamId)) {
         nextValues.streamId = reg.streamId;
@@ -297,14 +288,7 @@ export default function InternshipPage() {
         nextValues.collegeId = 'other';
         nextValues.customCollegeName = pre.collegeName;
       }
-      if (pre.programId === 'prg_ba') nextValues.programId = 'opt_ba';
-      else if (pre.programId === 'prg_bcom' || pre.programId === 'prg_bba') nextValues.programId = 'opt_bcom_bba';
-      else if (pre.programId === 'prg_bca') nextValues.programId = 'opt_bca';
-      else if (pre.programId === 'prg_bsc') {
-        if (pre.streamId === 'str_bsc_med') nextValues.programId = 'opt_bsc_med';
-        else if (pre.streamId === 'str_bsc_biotech') nextValues.programId = 'opt_biotech';
-        else nextValues.programId = 'opt_bsc_pcm';
-      }
+      nextValues.programId = mapToUiCourseKey(pre.programId, pre.streamId);
       if (nextValues.programId === 'opt_bsc_pcm' && pre.streamId && ALLOWED_BSC_PCM_STREAM_IDS.includes(pre.streamId)) {
         nextValues.streamId = pre.streamId;
       }
@@ -315,7 +299,7 @@ export default function InternshipPage() {
 
     form.reset(nextValues);
     hasHydratedRef.current = true;
-  }, [authed, myRegData, form]);
+  }, [authed, myRegData, form, ALLOWED_BSC_PCM_STREAM_IDS]);
 
   const watchedStudentName = form.watch('studentName');
   const watchedCollegeId = form.watch('collegeId');
@@ -349,7 +333,8 @@ export default function InternshipPage() {
           { id: 'str_bsc_math', name: 'Mathematics', sortOrder: 7 },
           { id: 'str_bsc_chem', name: 'Chemistry', sortOrder: 8 },
         ];
-  }, [selectedProgram, watchedProgramId]);
+  }, [selectedProgram, watchedProgramId, ALLOWED_BSC_PCM_STREAM_IDS]);
+
   const isOtherCollege = watchedCollegeId === 'other';
   const isOtherProgram = false;
 
@@ -412,12 +397,7 @@ export default function InternshipPage() {
         if (c.streamGroup !== 'SCIENCE_PCM' && c.streamGroup !== 'SCIENCE') return false;
         if (c.eligibleStreamIds.includes(watchedStreamId)) return true;
         if (subjectName && c.subject === subjectName) return true;
-        if (
-          subjectName &&
-          c.title.toLowerCase().includes(subjectName.toLowerCase())
-        ) {
-          return true;
-        }
+        if (subjectName && c.title.toLowerCase().includes(subjectName.toLowerCase())) return true;
         return false;
       });
     }
@@ -450,15 +430,46 @@ export default function InternshipPage() {
   const existingReg = myRegData?.registration;
   const existingEnrollment = myRegData?.enrollment;
   const activeStep = !authed ? 1 : existingReg && !isEditing ? 3 : 2;
+  const signedInPhone = myRegData?.prefill?.phone || getUserPhone() || '';
 
-  const scrollToRegister = () => {
-    document.getElementById('register')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const selectedReviewCourse = useMemo(() => {
+    if (!existingReg?.selectedPathwayId) return null;
+    return internshipCourses.find((c) => c.pathwayId === existingReg.selectedPathwayId) || null;
+  }, [internshipCourses, existingReg]);
+
+  const basePaise = selectedReviewCourse?.basePaise ?? 83729;
+  const gstPaise = selectedReviewCourse?.gstPaise ?? 15071;
+  const totalPaise = selectedReviewCourse?.pricePaise ?? 98800;
+
+  const handleSignOut = () => {
+    logout();
+    setAuthed(false);
+    setSessionExpiredMsg('');
+    setIsEditing(false);
+    setIsPaying(false);
+    setIsRedirectingLms(false);
+    setCollegeSearch('');
+    setTopicSearch('');
+    hasHydratedRef.current = false;
+    form.reset({
+      studentName: '',
+      collegeId: '',
+      customCollegeName: '',
+      programId: '',
+      customProgramName: '',
+      streamId: '',
+      customStreamName: '',
+      yearOfStudy: '',
+      selectedPathwayId: '',
+      customProjectTitle: '',
+    });
+    toast.success('Signed out.');
   };
 
   const handleAuthSuccess = () => {
     setAuthed(true);
     setSessionExpiredMsg('');
-    toast.success('Phone verified! Complete your registration below.');
+    toast.success('Phone verified. Complete your registration below.');
     if (authed) {
       refetchMyReg();
     }
@@ -493,26 +504,35 @@ export default function InternshipPage() {
       setIsEditing(false);
       hasHydratedRef.current = false;
       await refetchMyReg();
-      toast.success('Details saved! Review your selection and complete the ₹988 program fee.');
-    } catch (err: any) {
-      if (err?.status === 401) {
+      toast.success('Details saved. Review your selection to complete payment.');
+    } catch (err: unknown) {
+      const apiErr = err as { status?: number; data?: { error?: string; message?: string } };
+      if (apiErr?.status === 401) {
         setAuthed(false);
-        const msg =
-          'Your session expired. Sign in again below to save — your selections are preserved.';
+        const msg = 'Your session expired. Sign in again below — your selections are preserved.';
         setSessionExpiredMsg(msg);
         toast.warning('Session expired. Please verify your phone again to save.');
         return;
       }
       const errMsg =
-        err?.data?.error || err?.data?.message || 'Could not save your registration. Please try again.';
+        apiErr?.data?.error || apiErr?.data?.message || 'Could not save your registration. Please try again.';
       toast.error(errMsg);
     }
+  };
+
+  const yearLabel = (yr: number) => {
+    if (yr === 0) return 'Other';
+    if (yr === 1) return '1st Year';
+    if (yr === 2) return '2nd Year';
+    if (yr === 3) return '3rd Year';
+    if (yr === 4) return '4th Year';
+    return `Year ${yr}`;
   };
 
   const handlePayProgramFee = async () => {
     if (!existingReg?.selectedPathwayId) {
       setIsEditing(true);
-      toast.error('Please select an internship course first.');
+      toast.error('Please select an internship topic first.');
       return;
     }
 
@@ -551,25 +571,29 @@ export default function InternshipPage() {
     });
   };
 
-  const yearLabel = (yr: number) => {
-    if (yr === 0) return 'Other';
-    if (yr === 1) return '1st Year';
-    if (yr === 2) return '2nd Year';
-    if (yr === 3) return '3rd Year';
-    if (yr === 4) return '4th Year';
-    return `Year ${yr}`;
+  const handleOpenPortal = async () => {
+    setIsRedirectingLms(true);
+    try {
+      const res = await openLmsWithSso('/dashboard');
+      if (!res.success) {
+        toast.error(res.error || 'Could not open Learning Portal automatically.');
+        window.open(res.fallbackUrl || `${getLmsUrl()}/dashboard`, '_blank', 'noopener,noreferrer');
+      }
+    } finally {
+      setIsRedirectingLms(false);
+    }
   };
 
   const PROGRAM_DISPLAY_LABELS: Record<string, string> = {
-    prg_ba: 'BA \u2013 Arts & Humanities',
-    prg_bcom: 'B.Com / BBA \u2013 Commerce & Management',
-    prg_bba: 'BBA \u2013 Commerce & Management',
-    prg_bca: 'BCA \u2013 Computer Applications & Computer Science',
-    prg_bsc: 'B.Sc. \u2013 Physics / Mathematics / Chemistry',
-    prg_btech: 'B.Tech \u2013 Engineering & Technology',
-    prg_pgdca: 'PGDCA \u2013 Computer Applications',
-    prg_ma: 'MA \u2013 Arts & Humanities',
-    prg_mcom: 'M.Com \u2013 Commerce',
+    prg_ba: 'BA – Arts & Humanities',
+    prg_bcom: 'B.Com / BBA – Commerce & Management',
+    prg_bba: 'BBA – Commerce & Management',
+    prg_bca: 'BCA – Computer Applications & Computer Science',
+    prg_bsc: 'B.Sc. – Physics / Mathematics / Chemistry',
+    prg_btech: 'B.Tech – Engineering & Technology',
+    prg_pgdca: 'PGDCA – Computer Applications',
+    prg_ma: 'MA – Arts & Humanities',
+    prg_mcom: 'M.Com – Commerce',
     prg_other: 'Other',
   };
 
@@ -579,7 +603,7 @@ export default function InternshipPage() {
     streamId?: string | null
   ) => {
     if (programId === 'prg_bsc') {
-      if (streamId === 'str_bsc_med') return 'B.Sc. Medical \u2013 Botany / Zoology';
+      if (streamId === 'str_bsc_med') return 'B.Sc. Medical – Botany / Zoology';
       if (streamId === 'str_bsc_biotech') return 'Biotechnology';
     }
     if (programId && PROGRAM_DISPLAY_LABELS[programId]) {
@@ -588,51 +612,75 @@ export default function InternshipPage() {
     return fallbackName || '';
   };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {/* 1. Slim Sticky Header */}
-      <header className="sticky top-0 z-40 h-14 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto h-full px-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-foreground hover:text-primary transition-colors min-h-[44px]"
-            >
-              <img
-                src="/unisole-brand-logo.png"
-                alt="Unisole"
-                className="h-7 w-auto object-contain"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-              />
-              <span className="font-bold tracking-tight">Unisole</span>
-            </Link>
-          </div>
+  const selectedTopicCourse = useMemo(
+    () => eligibleInternshipCourses.find((c) => c.pathwayId === watchedPathwayId) || null,
+    [eligibleInternshipCourses, watchedPathwayId]
+  );
 
-          <div className="flex items-center gap-2">
+  const stepLabel =
+    activeStep === 1 ? 'Step 1 of 3 · Mobile verification' : activeStep === 2 ? 'Step 2 of 3 · Your details' : 'Step 3 of 3 · Review & pay';
+
+  return (
+    <div
+      className="min-h-screen bg-[#fbfbfd] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col antialiased"
+      style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif' }}
+    >
+      {/* Minimal Header */}
+      <header className="sticky top-0 z-40 h-14 border-b border-zinc-200/70 dark:border-zinc-800/70 bg-[#fbfbfd]/80 dark:bg-zinc-950/80 backdrop-blur-md">
+        <div className="max-w-3xl mx-auto h-full px-4 flex items-center justify-between gap-4">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 hover:opacity-80 transition-opacity min-h-[44px]"
+          >
+            <img
+              src="/unisole-brand-logo.png"
+              alt="Unisole"
+              className="h-6 w-auto object-contain"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
+            />
+            <span>Unisole</span>
+          </Link>
+
+          <div className="flex items-center gap-4">
             <Sheet>
               <SheetTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-lg text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                  className="text-xs sm:text-sm font-medium text-muted-foreground hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors min-h-[44px] inline-flex items-center cursor-pointer"
                 >
-                  <HelpCircle className="w-4 h-4" />
-                  <span className="hidden sm:inline">Program Info</span>
+                  Program Info
                 </button>
               </SheetTrigger>
-              <SheetContent side="right">
+              <SheetContent side="right" className="overflow-y-auto">
                 <SheetHeader>
                   <SheetTitle>Industrial Training cum Internship</SheetTitle>
                   <SheetDescription>
-                    Mandatory 120-hour industrial training cum internship program for college students.
+                    120-hour structured programme aligned with NEP-2020 and university internship guidelines.
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-6 space-y-4 text-sm">
-                  <div className="p-3.5 rounded-lg bg-secondary/60 border border-border space-y-1">
+                <div className="mt-6 space-y-5 text-sm">
+                  <div className="space-y-1.5">
                     <p className="font-semibold text-foreground">Duration &amp; Format</p>
-                    <p className="text-muted-foreground">
-                      120-hour structured industrial training cum internship with live classes, real-world projects, logbook maintenance, internship report preparation, viva prep, and certification.
+                    <p className="text-muted-foreground leading-relaxed">
+                      120 hours across 8–10 weeks combining live interactive mentorship, real-world applied projects, weekly logbook tracking, report writing, and viva preparation.
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="font-semibold text-foreground">Available Streams</p>
+                    <ul className="space-y-1.5 text-muted-foreground">
+                      <li>• BA (Arts &amp; Humanities): Field research &amp; community resilience</li>
+                      <li>• B.Com &amp; BBA: Entrepreneurship, MSME growth &amp; business development</li>
+                      <li>• BCA / CS: Machine learning engineering &amp; applied AI projects</li>
+                      <li>• B.Sc. (Physics, Maths, Chemistry): Scientific ML &amp; computational science</li>
+                      <li>• B.Sc. Medical &amp; Biotechnology: Applied life-science projects</li>
+                    </ul>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="font-semibold text-foreground">Programme Fee</p>
+                    <p className="text-muted-foreground leading-relaxed">
+                      ₹988.00 per student (₹837.29 base fee + 18% GST of ₹150.71). Covers live classes, project guidance, logbook/report review, viva preparation, learning materials, and a verifiable completion certificate.
                     </p>
                   </div>
                 </div>
@@ -641,601 +689,456 @@ export default function InternshipPage() {
 
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              className="text-xs sm:text-sm font-medium text-muted-foreground hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors min-h-[44px] inline-flex items-center"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to home</span>
+              Back to home
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1">
-        {/* 2. Hero */}
-        <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-primary-50/60 via-background to-background dark:from-primary-950/30 dark:via-background dark:to-background">
-          <div className="max-w-5xl mx-auto px-4 py-12 sm:py-16">
-            <div className="max-w-2xl space-y-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="violet" size="lg">120-Hour Program</Badge>
-                <Badge variant="default" size="lg">Live Classes &amp; Projects</Badge>
-                <Badge variant="emerald" size="lg">Industrial training cum internship</Badge>
-              </div>
+      <main className="flex-1 w-full max-w-[520px] mx-auto px-4 pt-6 sm:pt-10 pb-14">
+        {/* Page Heading */}
+        <div className="mb-6">
+          <h1 className="text-[32px] sm:text-[38px] font-semibold tracking-[-0.02em] leading-[1.12] text-zinc-900 dark:text-zinc-50">
+            Internship Registration
+          </h1>
+          <p className="mt-2 text-[15px] sm:text-base text-muted-foreground">
+            120-hour industrial training cum internship
+          </p>
+        </div>
 
-              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground leading-[1.12]">
-                Unisole Mandatory Industrial Training &amp; Internship
-              </h1>
-
-              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-                Complete your 120-hour industrial training cum internship registration in under two minutes with your phone number and college details.
-              </p>
-
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
-                  variant="brand"
-                  size="lg"
-                  onClick={scrollToRegister}
-                  className="min-h-[48px] px-6 text-sm sm:text-base font-bold"
-                >
-                  <span>{existingReg ? 'View my registration' : 'Register now'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
+        {/* Step Indicator */}
+        {!existingEnrollment && (
+          <div className="mb-5 space-y-2" aria-label="Registration progress">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{stepLabel}</span>
+              <div className="flex items-center gap-1.5" aria-hidden="true">
+                {[1, 2, 3].map((stepNum) => (
+                  <span
+                    key={stepNum}
+                    className={cn(
+                      'h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none',
+                      activeStep === stepNum
+                        ? 'w-4 bg-zinc-900 dark:bg-zinc-100'
+                        : activeStep > stepNum
+                        ? 'w-1.5 bg-zinc-900/60 dark:bg-zinc-100/60'
+                        : 'w-1.5 bg-zinc-300 dark:bg-zinc-700'
+                    )}
+                  />
+                ))}
               </div>
             </div>
+            <div
+              role="progressbar"
+              aria-valuemin={1}
+              aria-valuemax={3}
+              aria-valuenow={activeStep}
+              aria-label={stepLabel}
+              className="h-1 w-full rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden"
+            >
+              <div
+                className="h-full bg-zinc-900 dark:bg-zinc-100 rounded-full transition-all duration-200 motion-reduce:transition-none"
+                style={{ width: `${(activeStep / 3) * 100}%` }}
+              />
+            </div>
           </div>
-        </section>
+        )}
 
-        {/* 3. How it works */}
-        <section className="max-w-5xl mx-auto px-4 py-12 sm:py-14">
-          <div className="space-y-2 mb-8">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              How it works
-            </h2>
-            <p className="text-sm sm:text-base text-muted-foreground">
-              Four simple steps from phone verification to starting your training.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {[
-              {
-                step: '01',
-                title: 'Login with phone',
-                desc: 'Verify your 10-digit mobile number with a quick 4-digit OTP.',
-                icon: Phone,
-              },
-              {
-                step: '02',
-                title: 'Fill your details',
-                desc: 'Confirm your name, college, course, branch, and study year.',
-                icon: ClipboardCheck,
-              },
-              {
-                step: '03',
-                title: 'Get confirmed',
-                desc: 'See your registration summary immediately after submitting.',
-                icon: CheckCircle2,
-              },
-              {
-                step: '04',
-                title: 'Start training',
-                desc: 'Begin your 120-hour industrial training cum internship.',
-                icon: Rocket,
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <Card key={item.step} variant="bordered" className="bg-card">
-                  <CardContent className="p-5 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <span className="text-xs font-mono font-bold text-muted-foreground">
-                        STEP {item.step}
-                      </span>
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-foreground">{item.title}</h3>
-                      <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
-                        {item.desc}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-
-        <Separator className="max-w-5xl mx-auto" />
-
-        {/* 4. What we will provide */}
-        <section className="max-w-5xl mx-auto px-4 py-12 sm:py-14">
-          <div className="space-y-2 mb-8">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              What we will provide
-            </h2>
-            <p className="text-sm sm:text-base text-muted-foreground">
-              Complete 120-hour industrial training cum internship support from classes to final certification.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              {
-                title: 'Live Classes',
-                desc: 'Interactive live classes led by mentors to build strong practical foundations.',
-                icon: Video,
-              },
-              {
-                title: 'Real-World Projects',
-                desc: 'Work on real-world projects that build practical skills and portfolio proof.',
-                icon: Code2,
-              },
-              {
-                title: 'We Maintain Your Logbook',
-                desc: 'We will maintain your internship logbook cleanly throughout the 120-hour program.',
-                icon: BookOpen,
-              },
-              {
-                title: 'Internship Report Preparation',
-                desc: 'We will prepare your complete internship report ready for college submission.',
-                icon: FileText,
-              },
-              {
-                title: 'Viva & Presentation Prep',
-                desc: 'We will prepare you thoroughly for your college viva and final presentation.',
-                icon: Mic,
-              },
-              {
-                title: 'Final Internship Certification',
-                desc: 'Receive your official verified internship completion certificate upon finishing.',
-                icon: Award,
-              },
-            ].map((b) => {
-              const Icon = b.icon;
-              return (
-                <Card key={b.title} variant="bordered" className="bg-card">
-                  <CardContent className="p-5 space-y-3">
-                    <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-foreground">{b.title}</h3>
-                      <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
-                        {b.desc}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 5. REGISTRATION CARD */}
+        {/* Main Registration Card */}
         <section
           id="register"
-          className="scroll-mt-20 bg-secondary/40 dark:bg-zinc-900/40 border-y border-border py-12 sm:py-16 px-4"
+          className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 sm:p-7"
         >
-          <div className="max-w-2xl mx-auto space-y-6">
-            {/* Step Indicator */}
-            <nav aria-label="Registration progress" className="grid grid-cols-3 gap-2">
-              {[
-                { num: 1, label: 'Login' },
-                { num: 2, label: 'Details & Course' },
-                { num: 3, label: 'Review & Pay' },
-              ].map((s) => {
-                const isDone = activeStep > s.num;
-                const isCurrent = activeStep === s.num;
-                return (
-                  <div
-                    key={s.num}
-                    className={cn(
-                      'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-colors',
-                      isCurrent
-                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                        : isDone
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                        : 'bg-card text-muted-foreground border-border'
-                    )}
-                  >
-                    <span className="font-mono font-bold">
-                      {isDone ? '✓' : s.num}
-                    </span>
-                    <span>{s.label}</span>
-                  </div>
-                );
-              })}
-            </nav>
-
-            {/* Card Body */}
-            {!authed ? (
-              <Card variant="bordered" className="bg-card shadow-sm">
-                <CardHeader className="flex-col items-start gap-1 border-b border-border p-6">
-                  <CardTitle className="text-xl font-bold">
-                    Step 1: Sign in with your mobile number
-                  </CardTitle>
-                  <CardDescription>
-                    Verify via 4-digit OTP. New students will be asked for their name.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-6 space-y-4">
-                  {sessionExpiredMsg && (
-                    <Alert variant="destructive">
-                      <AlertCircle className="h-4 w-4" />
-                      <AlertTitle>Session expired</AlertTitle>
-                      <AlertDescription>{sessionExpiredMsg}</AlertDescription>
-                    </Alert>
-                  )}
-                  <MobileOtpAuth source="INTERNSHIP" onSuccess={handleAuthSuccess} />
-                </CardContent>
-              </Card>
-            ) : optionsLoading || myRegLoading ? (
-              <Card variant="bordered" className="bg-card shadow-sm">
-                <CardHeader className="flex-col items-start gap-2 border-b border-border p-6">
-                  <Skeleton className="h-6 w-56" />
-                  <Skeleton className="h-4 w-72" />
-                </CardHeader>
-                <CardContent className="p-6 space-y-5">
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton className="h-11 w-full" />
-                  </div>
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-36" />
-                    <Skeleton className="h-11 w-full" />
-                  </div>
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-28" />
-                    <Skeleton className="h-11 w-full" />
-                  </div>
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-28" />
-                    <Skeleton className="h-11 w-full" />
-                  </div>
-                  <Skeleton className="h-12 w-full" />
-                </CardContent>
-              </Card>
-            ) : optionsError ? (
-              <Card variant="bordered" className="bg-card shadow-sm">
-                <CardContent className="p-6 space-y-4">
-                  <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Could not load registration options</AlertTitle>
-                    <AlertDescription>
-                      We had trouble fetching the college and course lists. Please try again.
-                    </AlertDescription>
-                  </Alert>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => refetchOptions()}
-                    className="min-h-[44px]"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Retry</span>
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : existingReg && !isEditing ? (
-              <Card
-                variant="bordered"
-                data-testid="internship-confirmation"
-                className={cn(
-                  'bg-card shadow-sm',
-                  existingEnrollment
-                    ? 'border-emerald-200 dark:border-emerald-900/60'
-                    : 'border-primary/30'
-                )}
+          {optionsError ? (
+            <div className="space-y-4">
+              <Alert variant="destructive" className="rounded-xl">
+                <AlertCircle className="w-4 h-4" />
+                <AlertTitle>Unable to load registration options</AlertTitle>
+                <AlertDescription>
+                  Please check your connection and try again.
+                </AlertDescription>
+              </Alert>
+              <button
+                type="button"
+                onClick={() => refetchOptions()}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer"
               >
-                <CardHeader className="p-6 border-b border-border">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={cn(
-                          'w-11 h-11 rounded-xl flex items-center justify-center shrink-0',
-                          existingEnrollment
-                            ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-primary/10 text-primary'
-                        )}
-                      >
-                        {existingEnrollment ? (
-                          <CheckCircle2 className="w-6 h-6" />
-                        ) : (
-                          <ClipboardCheck className="w-6 h-6" />
-                        )}
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <CardTitle className="text-xl font-bold">
-                            {existingEnrollment
-                              ? 'Registration & Enrollment Confirmed'
-                              : 'Review Details & Pay Program Fee'}
-                          </CardTitle>
-                          <Badge variant={existingEnrollment ? 'emerald' : 'amber'} size="md">
-                            {existingEnrollment ? 'Paid & Enrolled' : 'Payment Pending'}
-                          </Badge>
-                        </div>
-                        <CardDescription>
-                          {existingEnrollment
-                            ? 'Your 120-hour internship seat is confirmed. You can access your curriculum in the LMS.'
-                            : 'Verify your details and selected internship course below, edit if needed, or pay the ₹988 program fee.'}
-                        </CardDescription>
-                      </div>
-                    </div>
+                <RefreshCw className="w-4 h-4" />
+                <span>Retry</span>
+              </button>
+            </div>
+          ) : optionsLoading || (authed && myRegLoading && !myRegData) ? (
+            <div className="space-y-5 py-1" aria-label="Loading registration">
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+              </div>
+              <Skeleton className="h-12 w-full rounded-xl" />
+            </div>
+          ) : !authed ? (
+            /* STEP 1: Mobile Verification */
+            <div className="space-y-4 animate-in fade-in duration-150 motion-reduce:animate-none">
+              {sessionExpiredMsg && (
+                <Alert className="rounded-xl">
+                  <AlertCircle className="w-4 h-4" />
+                  <AlertTitle>Session expired</AlertTitle>
+                  <AlertDescription>{sessionExpiredMsg}</AlertDescription>
+                </Alert>
+              )}
+              <MobileOtpAuth source="INTERNSHIP" onSuccess={handleAuthSuccess} />
+            </div>
+          ) : existingEnrollment ? (
+            /* STEP 4: Confirmed */
+            <div
+              className="space-y-6 animate-in fade-in duration-200 motion-reduce:animate-none"
+              data-testid="enrollment-confirmed-card"
+            >
+              <div className="space-y-2">
+                <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+                  You&apos;re enrolled
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Your seat is confirmed for the 120-hour industrial training cum internship.
+                </p>
+              </div>
 
-                    {!existingEnrollment && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        data-testid="edit-registration-btn"
-                        onClick={() => {
-                          hasHydratedRef.current = false;
-                          setIsEditing(true);
-                        }}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>Edit Details</span>
-                      </Button>
+              <dl className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-sm border-y border-zinc-100 dark:border-zinc-800/80">
+                <div className="py-3 flex items-baseline justify-between gap-4">
+                  <dt className="text-muted-foreground shrink-0">Course</dt>
+                  <dd className="font-medium text-right text-zinc-900 dark:text-zinc-100">
+                    {formatProgramName(
+                      existingReg?.programId,
+                      existingReg?.programName,
+                      existingReg?.streamId
                     )}
+                  </dd>
+                </div>
+                {existingReg?.selectedPathwayTitle && (
+                  <div className="py-3 flex items-baseline justify-between gap-4">
+                    <dt className="text-muted-foreground shrink-0">Topic</dt>
+                    <dd className="font-medium text-right text-zinc-900 dark:text-zinc-100">
+                      {existingReg.selectedPathwayTitle}
+                    </dd>
                   </div>
-                </CardHeader>
-
-                <CardContent className="p-6 space-y-6">
-                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                    {myRegData?.prefill?.name && (
-                      <div className="min-w-0">
-                        <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Student Name
-                        </dt>
-                        <dd className="mt-1 font-semibold text-foreground break-words">
-                          {myRegData.prefill.name}
-                        </dd>
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        College / Institute
-                      </dt>
-                      <dd className="mt-1 font-semibold text-foreground break-words">
-                        {existingReg.collegeName}
-                      </dd>
-                    </div>
-                    <div className="min-w-0">
-                      <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Course &amp; Branch
-                      </dt>
-                      <dd className="mt-1 font-semibold text-foreground break-words">
-                        {formatProgramName(existingReg.programId, existingReg.programName, existingReg.streamId)}
-                        {existingReg.streamId !== 'str_bsc_med' &&
-                        existingReg.streamId !== 'str_bsc_biotech' &&
-                        existingReg.streamName
-                          ? ` — ${existingReg.streamName}`
-                          : ''}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Study Year
-                      </dt>
-                      <dd className="mt-1 font-semibold text-foreground">
-                        {yearLabel(existingReg.yearOfStudy)}
-                      </dd>
-                    </div>
-                    <div className="sm:col-span-2 min-w-0 p-3.5 rounded-xl bg-secondary/50 border border-border">
-                      <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Selected Internship Course (120 Hours · 8–10 Weeks)
-                      </dt>
-                      <dd className="mt-1 font-bold text-foreground break-words">
-                        {existingReg.selectedPathwayTitle || 'Not selected yet — click Edit Details'}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {/* Program Fee Breakdown */}
-                  <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2 text-sm">
-                    <div className="flex items-center justify-between text-muted-foreground">
-                      <span>Base Program Fee</span>
-                      <span className="font-mono">₹837.29</span>
-                    </div>
-                    <div className="flex items-center justify-between text-muted-foreground">
-                      <span>GST (18%)</span>
-                      <span className="font-mono">₹150.71</span>
-                    </div>
-                    <Separator />
-                    <div className="flex items-center justify-between font-bold text-base text-foreground">
-                      <span>Total Program Fee</span>
-                      <span className="font-mono text-primary">₹988.00</span>
-                    </div>
+                )}
+                {existingReg?.collegeName && (
+                  <div className="py-3 flex items-baseline justify-between gap-4">
+                    <dt className="text-muted-foreground shrink-0">College</dt>
+                    <dd className="font-medium text-right text-zinc-900 dark:text-zinc-100">
+                      {existingReg.collegeName}
+                    </dd>
                   </div>
+                )}
+                <div className="py-3 flex items-baseline justify-between gap-4">
+                  <dt className="text-muted-foreground shrink-0">Program fee</dt>
+                  <dd className="font-medium text-right text-zinc-900 dark:text-zinc-100 tabular-nums">
+                    ₹988.00
+                  </dd>
+                </div>
+              </dl>
 
-                  {existingEnrollment ? (
-                    <div className="space-y-3">
-                      {existingEnrollment.orderNumber && (
-                        <p className="text-xs text-muted-foreground font-mono">
-                          Order: {existingEnrollment.orderNumber}
-                          {existingEnrollment.paymentId ? ` · Payment: ${existingEnrollment.paymentId}` : ''}
-                        </p>
-                      )}
-                      <Button
-                        type="button"
-                        variant="brand"
-                        size="lg"
-                        onClick={() => openLmsWithSso('/dashboard')}
-                        className="w-full sm:w-auto min-h-[48px] font-bold"
-                      >
-                        <span>Open Learning Portal (LMS)</span>
-                        <ExternalLink className="w-4 h-4" />
-                      </Button>
-                      <p className="text-[11px] text-muted-foreground">
-                        Portal:{' '}
-                        <a
-                          href={getLmsUrl()}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline hover:text-foreground"
-                        >
-                          {getLmsUrl()}
-                        </a>
-                      </p>
-                    </div>
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  disabled={isRedirectingLms}
+                  onClick={handleOpenPortal}
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+                >
+                  {isRedirectingLms ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Opening Learning Portal...</span>
+                    </>
                   ) : (
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="lg"
-                        onClick={() => {
-                          hasHydratedRef.current = false;
-                          setIsEditing(true);
-                        }}
-                        className="sm:w-auto min-h-[48px]"
-                      >
-                        <Pencil className="w-4 h-4" />
-                        <span>Edit Details</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="brand"
-                        size="lg"
-                        disabled={isPaying || !existingReg.selectedPathwayId}
-                        data-testid="pay-program-fee-btn"
-                        onClick={handlePayProgramFee}
-                        className="flex-1 min-h-[48px] font-bold text-sm sm:text-base"
-                      >
-                        {isPaying ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Opening Razorpay...</span>
-                          </>
-                        ) : (
-                          <>
-                            <CreditCard className="w-4 h-4" />
-                            <span>Confirm &amp; Pay ₹988 Program Fee</span>
-                          </>
-                        )}
-                      </Button>
+                    <>
+                      <span>Open Learning Portal</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+
+                <div className="flex flex-col gap-1 text-xs text-muted-foreground tabular-nums">
+                  {existingEnrollment.orderId && (
+                    <span>Order ID: {existingEnrollment.orderId}</span>
+                  )}
+                  {existingEnrollment.paymentId && (
+                    <span>Payment ID: {existingEnrollment.paymentId}</span>
+                  )}
+                </div>
+              </div>
+
+              {signedInPhone && (
+                <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="tabular-nums">Signed in as +91 {signedInPhone}</span>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer"
+                  >
+                    Not you? Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : existingReg && !isEditing ? (
+            /* STEP 3: Review & Pay */
+            <div
+              className="space-y-6 animate-in fade-in duration-150 motion-reduce:animate-none"
+              data-testid="review-registration-card"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+                    Review &amp; Pay
+                  </h2>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    Confirm your details before paying the programme fee.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer shrink-0 min-h-[36px]"
+                >
+                  Edit
+                </button>
+              </div>
+
+              <dl className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-sm border-y border-zinc-100 dark:border-zinc-800/80">
+                {myRegData?.prefill?.name && (
+                  <div className="py-3 flex items-baseline justify-between gap-4">
+                    <dt className="text-muted-foreground shrink-0">Name</dt>
+                    <dd className="font-normal text-right text-zinc-900 dark:text-zinc-100">
+                      {myRegData.prefill.name}
+                    </dd>
+                  </div>
+                )}
+                <div className="py-3 flex items-baseline justify-between gap-4">
+                  <dt className="text-muted-foreground shrink-0">College</dt>
+                  <dd className="font-normal text-right text-zinc-900 dark:text-zinc-100">
+                    {existingReg.collegeName}
+                  </dd>
+                </div>
+                <div className="py-3 flex items-baseline justify-between gap-4">
+                  <dt className="text-muted-foreground shrink-0">Course</dt>
+                  <dd className="font-normal text-right text-zinc-900 dark:text-zinc-100">
+                    {formatProgramName(
+                      existingReg.programId,
+                      existingReg.programName,
+                      existingReg.streamId
+                    )}
+                  </dd>
+                </div>
+                {existingReg.programId === 'prg_bsc' &&
+                  existingReg.streamName &&
+                  existingReg.streamId !== 'str_bsc_med' &&
+                  existingReg.streamId !== 'str_bsc_biotech' && (
+                    <div className="py-3 flex items-baseline justify-between gap-4">
+                      <dt className="text-muted-foreground shrink-0">Branch</dt>
+                      <dd className="font-normal text-right text-zinc-900 dark:text-zinc-100">
+                        {existingReg.streamName}
+                      </dd>
                     </div>
                   )}
-                </CardContent>
-              </Card>
-            ) : (
-              <Card variant="bordered" className="bg-card shadow-sm">
-                <CardHeader className="p-6 border-b border-border">
-                  <div className="space-y-1">
-                    <CardTitle className="text-xl font-bold">
-                      Step 2: Academic Details
-                    </CardTitle>
-                    <CardDescription>
-                      Confirm your name, college, course, branch, and study year.
-                    </CardDescription>
+                <div className="py-3 flex items-baseline justify-between gap-4">
+                  <dt className="text-muted-foreground shrink-0">Study year</dt>
+                  <dd className="font-normal text-right text-zinc-900 dark:text-zinc-100">
+                    {yearLabel(existingReg.yearOfStudy)}
+                  </dd>
+                </div>
+                {existingReg.selectedPathwayTitle && (
+                  <div className="py-3 flex items-baseline justify-between gap-4">
+                    <dt className="text-muted-foreground shrink-0">Topic</dt>
+                    <dd className="font-normal text-right text-zinc-900 dark:text-zinc-100">
+                      {existingReg.selectedPathwayTitle}
+                    </dd>
                   </div>
-                </CardHeader>
+                )}
+              </dl>
 
-                <CardContent className="p-6 pb-24 sm:pb-6">
-                  <Form {...form}>
-                    <form
-                      onSubmit={form.handleSubmit(onSubmit)}
-                      data-testid="internship-form"
-                      className="space-y-5"
-                      noValidate
+              {/* Price Breakdown */}
+              <div className="space-y-2 text-sm tabular-nums">
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>Base fee</span>
+                  <span>{formatRupees(basePaise)}</span>
+                </div>
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>GST (18%)</span>
+                  <span>{formatRupees(gstPaise)}</span>
+                </div>
+                <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between font-semibold text-base text-zinc-900 dark:text-zinc-50">
+                  <span>Total</span>
+                  <span>{formatRupees(totalPaise)}</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={isPaying}
+                onClick={handlePayProgramFee}
+                data-testid="pay-internship-btn"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+              >
+                {isPaying ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Opening payment...</span>
+                  </>
+                ) : (
+                  <span>Pay {formatRupees(totalPaise, totalPaise % 100 === 0 ? 0 : 2)}</span>
+                )}
+              </button>
+
+              {signedInPhone && (
+                <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="tabular-nums">Signed in as +91 {signedInPhone}</span>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer"
+                  >
+                    Not you? Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* STEP 2: Academic Details & Topic Selection */
+            <div className="space-y-6 animate-in fade-in duration-150 motion-reduce:animate-none">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+                    {isEditing ? 'Update your details' : 'Your details'}
+                  </h2>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    {signedInPhone ? (
+                      <span className="tabular-nums">Signed in as +91 {signedInPhone}</span>
+                    ) : (
+                      'Enter your academic details to choose a topic.'
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  {isEditing && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(false)}
+                      className="text-xs font-medium text-muted-foreground hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4 cursor-pointer"
                     >
-                      {/* 1. Name */}
-                      <FormField
-                        control={form.control}
-                        name="studentName"
-                        render={({ field, fieldState }) => (
-                          <FormItem>
-                            <FormLabel>
-                              Full Name <span className="text-destructive">*</span>
-                            </FormLabel>
-                            <FormControl>
-                              <Input
-                                id="student-name"
-                                placeholder="Enter your full name"
-                                className="min-h-[44px]"
-                                error={fieldState.error?.message}
-                                {...field}
-                              />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
+                      Cancel
+                    </button>
+                  )}
+                  {signedInPhone && (
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="text-xs font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer"
+                    >
+                      Not you? Sign out
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                      {/* 2. Searchable College Combobox */}
-                      <FormField
-                        control={form.control}
-                        name="collegeId"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-col">
-                            <FormLabel>
-                              College / Institute <span className="text-destructive">*</span>
-                            </FormLabel>
-                            <Popover open={collegeOpen} onOpenChange={setCollegeOpen}>
-                              <PopoverTrigger asChild>
-                                <FormControl>
-                                  <button
-                                    type="button"
-                                    role="combobox"
-                                    aria-expanded={collegeOpen}
-                                    data-testid="college-search-input"
-                                    className={cn(
-                                      'flex min-h-[44px] w-full items-center justify-between rounded-lg border border-input bg-background px-3 py-2 text-sm text-left ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
-                                      !field.value && 'text-muted-foreground'
-                                    )}
-                                  >
-                                    <span className="truncate flex items-center gap-2">
-                                      <Building2 className="w-4 h-4 shrink-0 opacity-60" />
-                                      <span className="truncate">
-                                        {field.value === 'other'
-                                          ? 'Other (my college is not listed)'
-                                          : selectedCollege
-                                          ? selectedCollege.name
-                                          : 'Search and select your college...'}
-                                      </span>
-                                    </span>
-                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                  </button>
-                                </FormControl>
-                              </PopoverTrigger>
-                              <PopoverContent className="p-0" align="start">
-                                <Command>
-                                  <CommandInput
-                                    placeholder="Type college name..."
-                                    value={collegeSearch}
-                                    onValueChange={setCollegeSearch}
-                                  />
-                                  <CommandList>
-                                    <CommandEmpty>
-                                      <div className="space-y-2 py-2">
-                                        <p className="text-xs text-muted-foreground">
-                                          No matching college found.
-                                        </p>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            field.onChange('other');
-                                            setCollegeOpen(false);
-                                          }}
-                                          className="inline-flex items-center justify-center px-3 min-h-[36px] rounded-md bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20"
-                                        >
-                                          Can&apos;t find it? Choose Other
-                                        </button>
-                                      </div>
-                                    </CommandEmpty>
-                                    <CommandGroup>
-                                      {colleges.map((c) => (
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                  {/* Group A: Full Name */}
+                  <FormField
+                    control={form.control}
+                    name="studentName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                          Full Name
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Enter your full name"
+                            data-testid="student-name-input"
+                            className="h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Group B: College / Institute */}
+                  <div className="space-y-3">
+                    <FormField
+                      control={form.control}
+                      name="collegeId"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                            College / Institute
+                          </FormLabel>
+                          <Popover open={collegeOpen} onOpenChange={setCollegeOpen}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <button
+                                  type="button"
+                                  role="combobox"
+                                  aria-expanded={collegeOpen}
+                                  data-testid="college-combobox-trigger"
+                                  className={cn(
+                                    'flex items-center justify-between w-full min-h-[48px] px-3.5 py-2.5 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-left transition-colors hover:border-zinc-300 dark:hover:border-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 cursor-pointer',
+                                    !field.value && 'text-muted-foreground'
+                                  )}
+                                >
+                                  <span className="truncate">
+                                    {field.value === 'other'
+                                      ? 'Other (my college is not listed)'
+                                      : selectedCollege
+                                      ? selectedCollege.name
+                                      : 'Search and select your college'}
+                                  </span>
+                                  <ChevronsUpDown className="w-4 h-4 shrink-0 opacity-50 ml-2" />
+                                </button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 rounded-xl" align="start">
+                              <Command shouldFilter={false}>
+                                <CommandInput
+                                  placeholder="Type college name..."
+                                  value={collegeSearch}
+                                  onValueChange={setCollegeSearch}
+                                />
+                                <CommandList className="max-h-60">
+                                  <CommandEmpty>No matching college found.</CommandEmpty>
+                                  <CommandGroup>
+                                    {colleges
+                                      .filter((c) => {
+                                        const q = collegeSearch.trim().toLowerCase();
+                                        if (!q) return true;
+                                        return (
+                                          c.name.toLowerCase().includes(q) ||
+                                          (c.shortName && c.shortName.toLowerCase().includes(q))
+                                        );
+                                      })
+                                      .map((c) => (
                                         <CommandItem
                                           key={c.id}
-                                          value={`${c.name} ${c.shortName || ''}`}
+                                          value={c.id}
                                           onSelect={() => {
-                                            field.onChange(c.id);
-                                            form.setValue('customCollegeName', '');
+                                            form.setValue('collegeId', c.id, { shouldValidate: true });
+                                            form.setValue('customCollegeName', '', { shouldValidate: false });
                                             setCollegeOpen(false);
                                           }}
+                                          className="cursor-pointer"
                                         >
                                           <Check
                                             className={cn(
@@ -1243,26 +1146,303 @@ export default function InternshipPage() {
                                               field.value === c.id ? 'opacity-100' : 'opacity-0'
                                             )}
                                           />
-                                          <span className="truncate">{c.name}</span>
+                                          <div className="min-w-0">
+                                            <p className="text-sm truncate">{c.name}</p>
+                                            {c.shortName && c.shortName !== c.name && (
+                                              <p className="text-xs text-muted-foreground truncate">
+                                                {c.shortName}
+                                              </p>
+                                            )}
+                                          </div>
                                         </CommandItem>
                                       ))}
-                                      <CommandItem
-                                        value="other my college is not listed"
-                                        onSelect={() => {
-                                          field.onChange('other');
-                                          setCollegeOpen(false);
-                                        }}
-                                      >
-                                        <Check
-                                          className={cn(
-                                            'mr-2 h-4 w-4 shrink-0',
-                                            field.value === 'other' ? 'opacity-100' : 'opacity-0'
-                                          )}
-                                        />
-                                        <span className="font-semibold text-primary">
-                                          Other (my college is not listed)
-                                        </span>
-                                      </CommandItem>
+                                    <CommandItem
+                                      value="other"
+                                      onSelect={() => {
+                                        form.setValue('collegeId', 'other', { shouldValidate: true });
+                                        setCollegeOpen(false);
+                                      }}
+                                      className="cursor-pointer border-t border-border mt-1 pt-2 font-medium"
+                                    >
+                                      <Check
+                                        className={cn(
+                                          'mr-2 h-4 w-4 shrink-0',
+                                          field.value === 'other' ? 'opacity-100' : 'opacity-0'
+                                        )}
+                                      />
+                                      <span>Other (my college is not listed)</span>
+                                    </CommandItem>
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {isOtherCollege && (
+                      <FormField
+                        control={form.control}
+                        name="customCollegeName"
+                        render={({ field }) => (
+                          <FormItem className="animate-in fade-in duration-150 motion-reduce:animate-none">
+                            <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                              College Name
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                placeholder="Enter your full college name"
+                                data-testid="custom-college-input"
+                                className="h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                  </div>
+
+                  {/* Group C: Course & Stream */}
+                  <div className="space-y-4">
+                    <FormField
+                      control={form.control}
+                      name="programId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                            Course / Degree
+                          </FormLabel>
+                          <Select
+                            value={field.value}
+                            onValueChange={(val) => {
+                              field.onChange(val);
+                              form.setValue('streamId', '', { shouldValidate: false });
+                              form.setValue('customStreamName', '', { shouldValidate: false });
+                              form.setValue('customProgramName', '', { shouldValidate: false });
+                              form.setValue('selectedPathwayId', '', { shouldValidate: false });
+                              form.setValue('customProjectTitle', '', { shouldValidate: false });
+                            }}
+                          >
+                            <FormControl>
+                              <SelectTrigger
+                                data-testid="program-select"
+                                className="min-h-[48px] h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
+                              >
+                                <SelectValue placeholder="Select your course" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent className="rounded-xl">
+                              {INTERNSHIP_COURSE_OPTIONS.map((opt) => (
+                                <SelectItem key={opt.key} value={opt.key}>
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {programStreams.length > 0 && (
+                      <FormField
+                        control={form.control}
+                        name="streamId"
+                        render={({ field }) => (
+                          <FormItem className="animate-in fade-in duration-150 motion-reduce:animate-none">
+                            <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                              Branch / Specialization
+                            </FormLabel>
+                            <Select
+                              value={field.value || ''}
+                              onValueChange={(val) => {
+                                field.onChange(val);
+                                form.setValue('customStreamName', '', { shouldValidate: false });
+                                form.setValue('selectedPathwayId', '', { shouldValidate: false });
+                              }}
+                            >
+                              <FormControl>
+                                <SelectTrigger
+                                  data-testid="stream-select"
+                                  className="min-h-[48px] h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
+                                >
+                                  <SelectValue placeholder="Select your subject" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="rounded-xl">
+                                {programStreams.map((s) => (
+                                  <SelectItem key={s.id} value={s.id}>
+                                    {s.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                  </div>
+
+                  {/* Group D: Study Year */}
+                  <FormField
+                    control={form.control}
+                    name="yearOfStudy"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                          Study Year
+                        </FormLabel>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger
+                              data-testid="year-select"
+                              className="min-h-[48px] h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
+                            >
+                              <SelectValue placeholder="Select your current year" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className="rounded-xl">
+                            {yearOptions.map((y) => (
+                              <SelectItem key={y.value} value={String(y.value)}>
+                                {y.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Group E: Internship Topic (searchable combobox, revealed smoothly once academic details are filled) */}
+                  {isAcademicDetailsComplete && (
+                    <div className="space-y-4 pt-1 animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
+                      <FormField
+                        control={form.control}
+                        name="selectedPathwayId"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-col">
+                            <div className="flex items-center justify-between gap-2">
+                              <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                Internship Topic
+                              </FormLabel>
+                              <span className="text-xs text-muted-foreground tabular-nums">
+                                ₹988 incl. GST
+                              </span>
+                            </div>
+                            <Popover open={topicOpen} onOpenChange={setTopicOpen}>
+                              <PopoverTrigger asChild>
+                                <FormControl>
+                                  <button
+                                    type="button"
+                                    role="combobox"
+                                    aria-expanded={topicOpen}
+                                    data-testid="topic-combobox-trigger"
+                                    className={cn(
+                                      'flex items-center justify-between w-full min-h-[48px] px-3.5 py-2.5 text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-left transition-colors hover:border-zinc-300 dark:hover:border-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 cursor-pointer',
+                                      !field.value && 'text-muted-foreground'
+                                    )}
+                                  >
+                                    <span className="truncate">
+                                      {field.value === 'other_project'
+                                        ? 'Other (Specify your preferred project topic)'
+                                        : selectedTopicCourse
+                                        ? selectedTopicCourse.title
+                                        : 'Select an internship topic'}
+                                    </span>
+                                    <ChevronsUpDown className="w-4 h-4 shrink-0 opacity-50 ml-2" />
+                                  </button>
+                                </FormControl>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 rounded-xl" align="start">
+                                <Command shouldFilter={false}>
+                                  <CommandInput
+                                    placeholder="Search topics..."
+                                    value={topicSearch}
+                                    onValueChange={setTopicSearch}
+                                  />
+                                  <CommandList className="max-h-64">
+                                    <CommandEmpty>No matching topic found.</CommandEmpty>
+                                    <CommandGroup>
+                                      {eligibleInternshipCourses
+                                        .filter((c) => {
+                                          const q = topicSearch.trim().toLowerCase();
+                                          if (!q) return true;
+                                          return (
+                                            c.title.toLowerCase().includes(q) ||
+                                            (c.description && c.description.toLowerCase().includes(q))
+                                          );
+                                        })
+                                        .map((course) => (
+                                          <CommandItem
+                                            key={course.pathwayId}
+                                            value={course.pathwayId}
+                                            onSelect={() => {
+                                              form.setValue('selectedPathwayId', course.pathwayId, {
+                                                shouldValidate: true,
+                                              });
+                                              form.setValue('customProjectTitle', '', {
+                                                shouldValidate: false,
+                                              });
+                                              setTopicOpen(false);
+                                            }}
+                                            className="cursor-pointer py-2.5"
+                                          >
+                                            <Check
+                                              className={cn(
+                                                'mr-2 h-4 w-4 shrink-0 mt-0.5 self-start',
+                                                field.value === course.pathwayId
+                                                  ? 'opacity-100'
+                                                  : 'opacity-0'
+                                              )}
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                              <p className="text-sm font-medium leading-snug">
+                                                {course.title}
+                                              </p>
+                                              {(course.duration || course.description) && (
+                                                <p className="text-xs text-muted-foreground truncate mt-0.5">
+                                                  {course.duration || course.description}
+                                                </p>
+                                              )}
+                                            </div>
+                                          </CommandItem>
+                                        ))}
+
+                                      {allowsCustomProject && (
+                                        <CommandItem
+                                          value="other_project"
+                                          onSelect={() => {
+                                            form.setValue('selectedPathwayId', 'other_project', {
+                                              shouldValidate: true,
+                                            });
+                                            setTopicOpen(false);
+                                          }}
+                                          className="cursor-pointer border-t border-border mt-1 pt-2.5"
+                                        >
+                                          <Check
+                                            className={cn(
+                                              'mr-2 h-4 w-4 shrink-0 mt-0.5 self-start',
+                                              field.value === 'other_project'
+                                                ? 'opacity-100'
+                                                : 'opacity-0'
+                                            )}
+                                          />
+                                          <div className="min-w-0">
+                                            <p className="text-sm font-medium">
+                                              Other (Specify your preferred project topic)
+                                            </p>
+                                            <p className="text-xs text-muted-foreground mt-0.5">
+                                              Propose a custom 120-hour topic in your domain
+                                            </p>
+                                          </div>
+                                        </CommandItem>
+                                      )}
                                     </CommandGroup>
                                   </CommandList>
                                 </Command>
@@ -1273,309 +1453,20 @@ export default function InternshipPage() {
                         )}
                       />
 
-                      {isOtherCollege && (
-                        <FormField
-                          control={form.control}
-                          name="customCollegeName"
-                          render={({ field, fieldState }) => (
-                            <FormItem>
-                              <FormLabel>
-                                Enter College Name <span className="text-destructive">*</span>
-                              </FormLabel>
-                              <FormControl>
-                                <Input
-                                  data-testid="custom-college-input"
-                                  placeholder="Type your full college / institute name"
-                                  className="min-h-[44px]"
-                                  error={fieldState.error?.message}
-                                  {...field}
-                                />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                      )}
-
-                      {/* 3. Course */}
-                      <FormField
-                        control={form.control}
-                        name="programId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>
-                              Course / Degree <span className="text-destructive">*</span>
-                            </FormLabel>
-                            <Select
-                              value={field.value}
-                              onValueChange={(val) => {
-                                field.onChange(val);
-                                form.setValue('streamId', '');
-                                form.setValue('customStreamName', '');
-                                if (val !== 'prg_other') {
-                                  form.setValue('customProgramName', '');
-                                }
-                              }}
-                            >
-                              <FormControl>
-                                <SelectTrigger data-testid="program-select">
-                                  <SelectValue placeholder="Select your course" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {INTERNSHIP_COURSE_OPTIONS.map((opt) => (
-                                  <SelectItem key={opt.key} value={opt.key}>
-                                    {opt.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      {isOtherProgram && (
-                        <FormField
-                          control={form.control}
-                          name="customProgramName"
-                          render={({ field, fieldState }) => (
-                            <FormItem>
-                              <FormLabel>
-                                Enter Course Name <span className="text-destructive">*</span>
-                              </FormLabel>
-                              <FormControl>
-                                <Input
-                                  data-testid="custom-program-input"
-                                  placeholder="e.g., B.Sc IT"
-                                  className="min-h-[44px]"
-                                  error={fieldState.error?.message}
-                                  {...field}
-                                />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                      )}
-
-                      {/* 4. Branch / Specialization (Physics / Mathematics / Chemistry for B.Sc. PCM) */}
-                      {programStreams.length > 0 && (
-                        <FormField
-                          control={form.control}
-                          name="streamId"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>
-                                Branch / Specialization <span className="text-destructive">*</span>
-                              </FormLabel>
-                              <Select
-                                value={field.value || ''}
-                                onValueChange={(val) => {
-                                  field.onChange(val);
-                                  form.setValue('selectedPathwayId', '', { shouldValidate: false });
-                                }}
-                              >
-                                <FormControl>
-                                  <SelectTrigger data-testid="stream-select">
-                                    <SelectValue placeholder="Select Physics, Mathematics or Chemistry" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {programStreams.map((s) => (
-                                    <SelectItem key={s.id} value={s.id}>
-                                      {s.name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      )}
-
-                      {watchedStreamId === 'other_stream' && (
-                        <FormField
-                          control={form.control}
-                          name="customStreamName"
-                          render={({ field, fieldState }) => (
-                            <FormItem>
-                              <FormLabel>Enter Branch / Specialization</FormLabel>
-                              <FormControl>
-                                <Input
-                                  placeholder="Type your branch or specialization"
-                                  className="min-h-[44px]"
-                                  error={fieldState.error?.message}
-                                  {...field}
-                                />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                      )}
-
-                      {/* 5. Study Year */}
-                      <FormField
-                        control={form.control}
-                        name="yearOfStudy"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>
-                              Study Year <span className="text-destructive">*</span>
-                            </FormLabel>
-                            <Select value={field.value} onValueChange={field.onChange}>
-                              <FormControl>
-                                <SelectTrigger data-testid="year-select">
-                                  <SelectValue placeholder="Select study year" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {yearOptions.map((y) => (
-                                  <SelectItem key={y.value} value={String(y.value)}>
-                                    {y.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      {/* 6. Internship Course / Track Selection (Shown only after all academic details are filled) */}
-                      {!isAcademicDetailsComplete ? (
-                        <div className="rounded-xl border border-dashed border-border bg-muted/30 p-4 text-xs sm:text-sm text-muted-foreground">
-                          Complete your name, college, course{programStreams.length > 0 ? ', branch/specialization' : ''}, and study year above to see your eligible internship projects &amp; tracks.
-                        </div>
-                      ) : (
-                      <FormField
-                        control={form.control}
-                        name="selectedPathwayId"
-                        render={({ field }) => (
-                          <FormItem className="space-y-3 pt-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <FormLabel>
-                                Select Internship Course / Track <span className="text-destructive">*</span>
-                              </FormLabel>
-                              <Badge variant="brand" size="sm">
-                                Program Fee: ₹988 (Incl. GST)
-                              </Badge>
-                            </div>
-                            <div className="grid grid-cols-1 gap-3" data-testid="internship-course-list">
-                              {eligibleInternshipCourses.map((course) => {
-                                const isSelected = field.value === course.pathwayId;
-                                return (
-                                  <button
-                                    key={course.pathwayId}
-                                    type="button"
-                                    data-testid={`course-option-${course.pathwayId}`}
-                                    onClick={() => field.onChange(course.pathwayId)}
-                                    className={cn(
-                                      'w-full text-left rounded-xl border p-4 transition-all',
-                                      isSelected
-                                        ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-                                        : 'border-border bg-background hover:border-primary/40'
-                                    )}
-                                  >
-                                    <div className="flex items-start justify-between gap-3">
-                                      <div className="space-y-1">
-                                        {course.streamLabel && (
-                                          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                                            {course.streamLabel}
-                                          </p>
-                                        )}
-                                        <p className="font-bold text-sm sm:text-base text-foreground leading-snug">
-                                          {course.title}
-                                        </p>
-                                      </div>
-                                      <div className="flex items-center gap-2 shrink-0">
-                                        <span className="text-xs font-bold font-mono text-foreground bg-secondary px-2 py-1 rounded-md">
-                                          ₹{Math.round(course.pricePaise / 100)}
-                                        </span>
-                                        <div
-                                          className={cn(
-                                            'w-5 h-5 rounded-full border flex items-center justify-center',
-                                            isSelected
-                                              ? 'border-primary bg-primary text-primary-foreground'
-                                              : 'border-muted-foreground/40'
-                                          )}
-                                        >
-                                          {isSelected && <Check className="w-3 h-3" />}
-                                        </div>
-                                      </div>
-                                    </div>
-                                    <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                                      {course.description}
-                                    </p>
-                                    <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                                      <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                                        <Clock className="w-3.5 h-3.5 text-primary" />
-                                        {course.duration}
-                                      </span>
-                                      <span>· Live Mentorship + Logbook + Verified Certificate</span>
-                                    </div>
-                                  </button>
-                                );
-                              })}
-
-                              {allowsCustomProject && (
-                                <button
-                                  type="button"
-                                  data-testid="course-option-other_project"
-                                  onClick={() => field.onChange('other_project')}
-                                  className={cn(
-                                    'w-full text-left rounded-xl border p-4 transition-all',
-                                    field.value === 'other_project'
-                                      ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-                                      : 'border-border bg-background hover:border-primary/40'
-                                  )}
-                                >
-                                  <div className="flex items-center justify-between gap-3">
-                                    <div>
-                                      <p className="font-bold text-sm sm:text-base text-foreground">
-                                        Other (Specify your preferred project topic)
-                                      </p>
-                                      <p className="text-xs text-muted-foreground mt-0.5">
-                                        Propose a custom 120-hour project area in your domain
-                                      </p>
-                                    </div>
-                                    <div className="flex items-center gap-2 shrink-0">
-                                      <span className="text-xs font-bold font-mono text-foreground bg-secondary px-2 py-1 rounded-md">
-                                        ₹988
-                                      </span>
-                                      <div
-                                        className={cn(
-                                          'w-5 h-5 rounded-full border flex items-center justify-center',
-                                          field.value === 'other_project'
-                                            ? 'border-primary bg-primary text-primary-foreground'
-                                            : 'border-muted-foreground/40'
-                                        )}
-                                      >
-                                        {field.value === 'other_project' && <Check className="w-3 h-3" />}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </button>
-                              )}
-                            </div>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      )}
-
-                      {isAcademicDetailsComplete && watchedPathwayId === 'other_project' && (
+                      {watchedPathwayId === 'other_project' && (
                         <FormField
                           control={form.control}
                           name="customProjectTitle"
                           render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>
-                                Preferred Project Topic <span className="text-destructive">*</span>
+                            <FormItem className="animate-in fade-in duration-150 motion-reduce:animate-none">
+                              <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                Preferred Project Topic
                               </FormLabel>
                               <FormControl>
                                 <Input
                                   placeholder="Enter your preferred project topic"
                                   data-testid="custom-project-input"
+                                  className="h-12 rounded-xl border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-sm px-3.5"
                                   {...field}
                                 />
                               </FormControl>
@@ -1584,101 +1475,96 @@ export default function InternshipPage() {
                           )}
                         />
                       )}
+                    </div>
+                  )}
 
-                      {/* Desktop submit + Mobile sticky full-width submit bar */}
-                      <div className="fixed bottom-0 left-0 right-0 z-30 p-3 bg-background/95 backdrop-blur-md border-t border-border sm:static sm:p-0 sm:bg-transparent sm:border-0">
-                        <Button
-                          type="submit"
-                          variant="brand"
-                          size="lg"
-                          disabled={isSaving}
-                          data-testid="submit-internship-btn"
-                          className="w-full min-h-[48px] font-bold text-sm sm:text-base"
-                        >
-                          {isSaving ? (
-                            <>
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                              <span>Saving registration...</span>
-                            </>
-                          ) : (
-                            <span>Review Selection &amp; Proceed to Payment</span>
-                          )}
-                        </Button>
-                      </div>
-                    </form>
-                  </Form>
-                </CardContent>
-              </Card>
-            )}
-          </div>
+                  {/* Primary Action inside Card */}
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      data-testid="submit-internship-btn"
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+                    >
+                      {isSaving ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Saving...</span>
+                        </>
+                      ) : (
+                        <span>Continue</span>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </Form>
+            </div>
+          )}
         </section>
 
-        {/* 6. FAQ */}
-        <section className="max-w-3xl mx-auto px-4 py-12 sm:py-16">
-          <div className="space-y-2 mb-6">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Frequently asked questions
-            </h2>
-            <p className="text-sm sm:text-base text-muted-foreground">
-              Quick answers about the mandatory industrial training cum internship.
-            </p>
-          </div>
+        {/* Below-Card Section 1: Compact What's Included */}
+        <section className="mt-10 space-y-3" aria-label="What is included">
+          <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            What&apos;s included
+          </h2>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-zinc-700 dark:text-zinc-300">
+            <li className="flex items-center gap-2">
+              <Check className="w-4 h-4 text-zinc-500 shrink-0" />
+              <span>120-hour live mentorship</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <Check className="w-4 h-4 text-zinc-500 shrink-0" />
+              <span>Applied stream-specific project</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <Check className="w-4 h-4 text-zinc-500 shrink-0" />
+              <span>Logbook, report &amp; viva prep</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <Check className="w-4 h-4 text-zinc-500 shrink-0" />
+              <span>Verified completion certificate</span>
+            </li>
+          </ul>
+        </section>
 
+        {/* Below-Card Section 2: Compact FAQ */}
+        <section className="mt-10" aria-label="Frequently asked questions">
+          <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
+            Questions
+          </h2>
           <Accordion type="single" collapsible className="w-full">
             <AccordionItem value="eligible">
-              <AccordionTrigger>Who is eligible for this program?</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground">
-                This program is designed for college students completing their mandatory industrial training cum internship.
+              <AccordionTrigger className="text-sm font-medium text-left">
+                Who is eligible for this program?
+              </AccordionTrigger>
+              <AccordionContent className="text-sm text-muted-foreground">
+                Undergraduate students across BA, B.Com, BBA, BCA, B.Sc. (Physics, Mathematics, Chemistry, Medical), and Biotechnology completing their 120-hour internship.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="duration">
-              <AccordionTrigger>What is the duration of the internship?</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground">
-                The industrial training cum internship runs for 120 hours.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="mandatory">
-              <AccordionTrigger>Is this training mandatory?</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground">
-                Yes, this is Unisole&apos;s mandatory 120-hour industrial training cum internship program for eligible college students.
+              <AccordionTrigger className="text-sm font-medium text-left">
+                What is the duration and format?
+              </AccordionTrigger>
+              <AccordionContent className="text-sm text-muted-foreground">
+                120 hours across 8–10 weeks with live online classes, guided project execution, weekly logbooks, and viva preparation.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="other">
-              <AccordionTrigger>What if my college or branch isn&apos;t listed?</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground">
-                Select &ldquo;Other (my college is not listed)&rdquo; in the college picker or &ldquo;Other&rdquo; in the course/branch selector and type your details manually.
+              <AccordionTrigger className="text-sm font-medium text-left">
+                What if my college isn&apos;t listed?
+              </AccordionTrigger>
+              <AccordionContent className="text-sm text-muted-foreground">
+                Select &ldquo;Other (my college is not listed)&rdquo; in the college picker and enter your full college name.
               </AccordionContent>
             </AccordionItem>
           </Accordion>
         </section>
 
-        {/* 7. Footer CTA */}
-        <section className="border-t border-border bg-secondary/30 dark:bg-zinc-900/30 py-12 px-4 mb-16 sm:mb-0">
-          <div className="max-w-3xl mx-auto text-center space-y-4">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-              <Briefcase className="w-4 h-4" />
-              <span>120-Hour Industrial Training cum Internship</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Ready to confirm your seat?
-            </h2>
-            <p className="text-sm sm:text-base text-muted-foreground">
-              Verify your mobile number and submit your academic details in less than two minutes.
-            </p>
-            <div className="pt-2">
-              <Button
-                type="button"
-                variant="brand"
-                size="lg"
-                onClick={scrollToRegister}
-                className="min-h-[48px] px-6 font-bold"
-              >
-                <span>{existingReg ? 'View my registration' : 'Register now'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        </section>
+        {/* Minimal Footer */}
+        <footer className="mt-10 pt-6 border-t border-zinc-200/70 dark:border-zinc-800/70 text-xs text-muted-foreground flex items-center justify-between gap-4">
+          <span>Unisole Skill AI Labs</span>
+          <span>₹988.00 incl. 18% GST</span>
+        </footer>
       </main>
     </div>
   );

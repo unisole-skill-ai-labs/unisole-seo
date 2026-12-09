@@ -154,6 +154,7 @@ export default function MobileOtpAuth({
       querySource === 'qr' ||
       location.pathname === '/login');
 
+  const isInternshipMode = propSource === 'INTERNSHIP';
   const effectiveSource: 'PAMPHLET_QR' | 'NON_PAMPHLET' | 'SESSION_QR' | string = isSessionChannel
     ? 'SESSION_QR'
     : propSource === 'IAPT' || querySource === 'IAPT'
@@ -248,8 +249,8 @@ export default function MobileOtpAuth({
       return;
     }
 
-    // If new user and name is not filled yet, transition to profile setup step
-    if (!isExistingUser && !name.trim()) {
+    // If new user and name is not filled yet, transition to profile setup step (skipped for INTERNSHIP; collected in Step 2)
+    if (!isInternshipMode && !isExistingUser && !name.trim()) {
       setStep('PROFILE_SETUP');
       return;
     }
@@ -399,44 +400,82 @@ export default function MobileOtpAuth({
       {/* STEP 1: Enter Mobile Number */}
       {step === 'PHONE' && (
         <form onSubmit={(e) => handleRequestOtp(channel, e)} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block" htmlFor="otp-phone">
-              Mobile Phone Number
-            </label>
-            <div className="relative flex items-center rounded-xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/80 focus-within:border-emerald-500 dark:focus-within:border-emerald-500 transition-colors overflow-hidden min-h-[44px]">
-              <span className="px-3.5 py-2.5 text-xs font-mono font-bold text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800/80 border-r border-zinc-200 dark:border-zinc-800 flex items-center gap-1.5 select-none">
-                <span>🇮🇳 +91</span>
+          <div className="space-y-2">
+            {isInternshipMode ? (
+              <label
+                className="text-base font-semibold tracking-tight text-foreground block"
+                htmlFor="otp-phone"
+              >
+                Enter your mobile number
+              </label>
+            ) : (
+              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block" htmlFor="otp-phone">
+                Mobile Phone Number
+              </label>
+            )}
+            <div
+              className={
+                isInternshipMode
+                  ? 'relative flex items-center rounded-xl border border-border bg-background focus-within:border-foreground focus-within:ring-2 focus-within:ring-foreground/10 transition-all overflow-hidden min-h-[50px]'
+                  : 'relative flex items-center rounded-xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/80 focus-within:border-emerald-500 dark:focus-within:border-emerald-500 transition-colors overflow-hidden min-h-[44px]'
+              }
+            >
+              <span
+                className={
+                  isInternshipMode
+                    ? 'px-3.5 py-3 text-sm font-medium text-muted-foreground border-r border-border flex items-center gap-1.5 select-none'
+                    : 'px-3.5 py-2.5 text-xs font-mono font-bold text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800/80 border-r border-zinc-200 dark:border-zinc-800 flex items-center gap-1.5 select-none'
+                }
+              >
+                <span>{isInternshipMode ? '+91' : '🇮🇳 +91'}</span>
               </span>
               <input
                 id="otp-phone"
                 type="tel"
+                inputMode="numeric"
                 maxLength={10}
                 required
                 autoFocus
-                className="w-full text-sm font-bold px-3.5 py-2.5 bg-transparent text-zinc-900 dark:text-white placeholder:text-zinc-400 outline-none font-mono tracking-wider"
+                className={
+                  isInternshipMode
+                    ? 'w-full text-base font-medium px-3.5 py-3 bg-transparent text-foreground placeholder:text-muted-foreground/60 outline-none tabular-nums'
+                    : 'w-full text-sm font-bold px-3.5 py-2.5 bg-transparent text-zinc-900 dark:text-white placeholder:text-zinc-400 outline-none font-mono tracking-wider'
+                }
                 placeholder="98765 43210"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
               />
             </div>
-            <div className="flex items-center text-[11px] text-zinc-400 dark:text-zinc-500 pt-0.5">
-              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                <MessageCircle className="w-3 h-3" />
-                <span>Instant OTP via WhatsApp</span>
-              </span>
-            </div>
+            {isInternshipMode ? (
+              <p className="text-xs text-muted-foreground">
+                We&apos;ll send a 4-digit verification code on WhatsApp.
+              </p>
+            ) : (
+              <div className="flex items-center text-[11px] text-zinc-400 dark:text-zinc-500 pt-0.5">
+                <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <MessageCircle className="w-3 h-3" />
+                  <span>Instant OTP via WhatsApp</span>
+                </span>
+              </div>
+            )}
           </div>
 
           <button
             type="submit"
             disabled={isSendingOtp || phone.replace(/\D/g, '').length !== 10}
-            className="w-full inline-flex items-center justify-center font-extrabold px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition-all duration-150 active:scale-[0.98] gap-2 text-xs min-h-[44px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className={
+              isInternshipMode
+                ? 'w-full inline-flex items-center justify-center font-semibold px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none gap-2 text-sm min-h-[50px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+                : 'w-full inline-flex items-center justify-center font-extrabold px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition-all duration-150 active:scale-[0.98] gap-2 text-xs min-h-[44px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+            }
           >
             {isSendingOtp ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Sending WhatsApp OTP...</span>
+                <span>{isInternshipMode ? 'Sending code...' : 'Sending WhatsApp OTP...'}</span>
               </>
+            ) : isInternshipMode ? (
+              <span>Continue</span>
             ) : (
               <>
                 <MessageCircle className="w-4 h-4" />
@@ -450,38 +489,70 @@ export default function MobileOtpAuth({
 
       {/* STEP 2: Enter 4-Digit Verification Code */}
       {step === 'OTP_VERIFY' && (
-        <form onSubmit={handleVerifyOtp} className="space-y-4 animate-in fade-in duration-150">
-          <div className="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <MessageCircle className="w-4 h-4" />
-              </div>
+        <form onSubmit={handleVerifyOtp} className="space-y-4 animate-in fade-in duration-150 motion-reduce:animate-none">
+          {isInternshipMode ? (
+            <div className="flex items-center justify-between text-sm pb-1">
               <div className="min-w-0">
-                <span className="text-[10px] text-zinc-500 block">
-                  Sent to WhatsApp
+                <span className="text-xs text-muted-foreground block">
+                  Verification code sent on WhatsApp to
                 </span>
-                <span className="font-mono font-bold text-zinc-900 dark:text-white truncate block">
+                <span className="font-medium text-zinc-900 dark:text-zinc-100 tabular-nums">
                   +91 {phone}
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('PHONE');
+                  setOtp('');
+                  setErrorMsg('');
+                  setSuccessMsg('');
+                }}
+                className="text-xs font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer shrink-0 ml-3"
+              >
+                Change
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setStep('PHONE');
-                setOtp('');
-                setErrorMsg('');
-                setSuccessMsg('');
-              }}
-              className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-            >
-              Edit Number
-            </button>
-          </div>
+          ) : (
+            <div className="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <MessageCircle className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] text-zinc-500 block">
+                    Sent to WhatsApp
+                  </span>
+                  <span className="font-mono font-bold text-zinc-900 dark:text-white truncate block">
+                    +91 {phone}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('PHONE');
+                  setOtp('');
+                  setErrorMsg('');
+                  setSuccessMsg('');
+                }}
+                className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              >
+                Edit Number
+              </button>
+            </div>
+          )}
 
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block text-center" htmlFor="otp-input">
-              Enter 4-Digit Verification Code
+          <div className="space-y-2.5">
+            <label
+              className={
+                isInternshipMode
+                  ? 'text-sm font-medium text-zinc-900 dark:text-zinc-100 block text-center'
+                  : 'text-xs font-semibold text-zinc-700 dark:text-zinc-300 block text-center'
+              }
+              htmlFor="otp-input"
+            >
+              {isInternshipMode ? 'Enter 4-digit code' : 'Enter 4-Digit Verification Code'}
             </label>
             <div className="flex justify-center">
               <InputOTP
@@ -499,11 +570,23 @@ export default function MobileOtpAuth({
                   }
                 }}
               >
-                <InputOTPGroup>
-                  <InputOTPSlot index={0} />
-                  <InputOTPSlot index={1} />
-                  <InputOTPSlot index={2} />
-                  <InputOTPSlot index={3} />
+                <InputOTPGroup className={isInternshipMode ? 'gap-2.5' : undefined}>
+                  <InputOTPSlot
+                    index={0}
+                    className={isInternshipMode ? 'h-12 w-12 rounded-xl border text-base font-medium tabular-nums' : undefined}
+                  />
+                  <InputOTPSlot
+                    index={1}
+                    className={isInternshipMode ? 'h-12 w-12 rounded-xl border text-base font-medium tabular-nums' : undefined}
+                  />
+                  <InputOTPSlot
+                    index={2}
+                    className={isInternshipMode ? 'h-12 w-12 rounded-xl border text-base font-medium tabular-nums' : undefined}
+                  />
+                  <InputOTPSlot
+                    index={3}
+                    className={isInternshipMode ? 'h-12 w-12 rounded-xl border text-base font-medium tabular-nums' : undefined}
+                  />
                 </InputOTPGroup>
               </InputOTP>
             </div>
@@ -512,26 +595,44 @@ export default function MobileOtpAuth({
           <button
             type="submit"
             disabled={isVerifyingOtp || otp.trim().length !== 4}
-            className="w-full inline-flex items-center justify-center font-extrabold px-4 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 dark:text-zinc-900 text-white transition-all duration-150 active:scale-[0.98] gap-2 text-xs min-h-[44px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+            className={
+              isInternshipMode
+                ? 'w-full inline-flex items-center justify-center font-semibold px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none gap-2 text-sm min-h-[50px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+                : 'w-full inline-flex items-center justify-center font-extrabold px-4 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 dark:text-zinc-900 text-white transition-all duration-150 active:scale-[0.98] gap-2 text-xs min-h-[44px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm'
+            }
           >
             {isVerifyingOtp ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Verifying Code...</span>
+                <span>{isInternshipMode ? 'Verifying...' : 'Verifying Code...'}</span>
               </>
+            ) : isInternshipMode ? (
+              <span>Verify &amp; Continue</span>
             ) : (
               <>
                 <KeyRound className="w-4 h-4" />
-                <span>Verify & Continue</span>
+                <span>Verify &amp; Continue</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
 
           {/* Resend Controls */}
-          <div className="flex flex-wrap items-center justify-center gap-3 text-xs pt-1 border-t border-zinc-100 dark:border-zinc-800">
+          <div
+            className={
+              isInternshipMode
+                ? 'flex items-center justify-center text-xs pt-1'
+                : 'flex flex-wrap items-center justify-center gap-3 text-xs pt-1 border-t border-zinc-100 dark:border-zinc-800'
+            }
+          >
             {countdown > 0 ? (
-              <span className="text-[11px] text-zinc-400 font-mono">
+              <span
+                className={
+                  isInternshipMode
+                    ? 'text-xs text-muted-foreground tabular-nums'
+                    : 'text-[11px] text-zinc-400 font-mono'
+                }
+              >
                 Resend code in {countdown}s
               </span>
             ) : (
@@ -539,10 +640,14 @@ export default function MobileOtpAuth({
                 type="button"
                 onClick={() => handleRequestOtp('WHATSAPP')}
                 disabled={isSendingOtp}
-                className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                className={
+                  isInternshipMode
+                    ? 'text-xs font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer disabled:opacity-50'
+                    : 'text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer'
+                }
               >
-                <RefreshCw className="w-3 h-3" />
-                <span>Resend code on WhatsApp</span>
+                {!isInternshipMode && <RefreshCw className="w-3 h-3" />}
+                <span>{isInternshipMode ? 'Resend code' : 'Resend code on WhatsApp'}</span>
               </button>
             )}
           </div>
