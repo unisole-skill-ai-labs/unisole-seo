@@ -155,7 +155,6 @@ export default function InternshipPage() {
   const [collegeSearch, setCollegeSearch] = useState<string>('');
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [isPaying, setIsPaying] = useState<boolean>(false);
-  const [bscSubject, setBscSubject] = useState<'Physics' | 'Mathematics' | 'Chemistry' | ''>('');
 
   const hasHydratedRef = useRef<boolean>(false);
 
@@ -213,17 +212,21 @@ export default function InternshipPage() {
 
   const [registerInternship, { isLoading: isSaving }] = useRegisterInternshipMutation();
 
-  const ALLOWED_INTERNSHIP_PROGRAM_IDS = ['prg_ba', 'prg_bcom', 'prg_bba', 'prg_bca', 'prg_bsc'];
-  const ALLOWED_BSC_STREAM_IDS = ['str_bsc_nm', 'str_bsc_med', 'str_bsc_cs', 'str_bsc_biotech'];
+  const INTERNSHIP_COURSE_OPTIONS = useMemo(
+    () => [
+      { key: 'opt_ba', label: 'BA – Arts & Humanities', programId: 'prg_ba', fixedStreamId: null as string | null },
+      { key: 'opt_bcom_bba', label: 'B.Com / BBA – Commerce & Management', programId: 'prg_bcom', fixedStreamId: null as string | null },
+      { key: 'opt_bca', label: 'BCA – Computer Applications & Computer Science', programId: 'prg_bca', fixedStreamId: null as string | null },
+      { key: 'opt_bsc_pcm', label: 'B.Sc. – Physics / Mathematics / Chemistry', programId: 'prg_bsc', fixedStreamId: null as string | null },
+      { key: 'opt_bsc_med', label: 'B.Sc. Medical – Botany / Zoology', programId: 'prg_bsc', fixedStreamId: 'str_bsc_med' as string | null },
+      { key: 'opt_biotech', label: 'Biotechnology', programId: 'prg_bsc', fixedStreamId: 'str_bsc_biotech' as string | null },
+    ],
+    []
+  );
+  const ALLOWED_BSC_PCM_STREAM_IDS = ['str_bsc_phy', 'str_bsc_math', 'str_bsc_chem'];
 
   const colleges = optionsData?.colleges ?? [];
-  const programs = useMemo(
-    () =>
-      (optionsData?.programs ?? []).filter((p) =>
-        ALLOWED_INTERNSHIP_PROGRAM_IDS.includes(p.id)
-      ),
-    [optionsData?.programs]
-  );
+  const programs = optionsData?.programs ?? [];
   const internshipCourses = optionsData?.internshipCourses ?? [];
   const yearOptions = (
     optionsData?.yearOptions ?? [
@@ -264,17 +267,21 @@ export default function InternshipPage() {
         nextValues.collegeId = 'other';
         nextValues.customCollegeName = reg.collegeName;
       }
-      if (reg.programId) {
-        nextValues.programId = reg.programId;
-      } else if (reg.programName) {
-        nextValues.programId = 'prg_other';
-        nextValues.customProgramName = reg.programName;
-      }
-      if (reg.streamId) {
+      const mapToUiCourseKey = (progId?: string | null, strId?: string | null): string => {
+        if (progId === 'prg_ba') return 'opt_ba';
+        if (progId === 'prg_bcom' || progId === 'prg_bba') return 'opt_bcom_bba';
+        if (progId === 'prg_bca') return 'opt_bca';
+        if (progId === 'prg_bsc') {
+          if (strId === 'str_bsc_med') return 'opt_bsc_med';
+          if (strId === 'str_bsc_biotech') return 'opt_biotech';
+          return 'opt_bsc_pcm';
+        }
+        return '';
+      };
+
+      nextValues.programId = mapToUiCourseKey(reg.programId, reg.streamId);
+      if (nextValues.programId === 'opt_bsc_pcm' && reg.streamId && ALLOWED_BSC_PCM_STREAM_IDS.includes(reg.streamId)) {
         nextValues.streamId = reg.streamId;
-      } else if (reg.streamName) {
-        nextValues.streamId = 'other_stream';
-        nextValues.customStreamName = reg.streamName;
       }
       nextValues.yearOfStudy = String(reg.yearOfStudy);
       if (reg.selectedPathwayId === 'pwy_int_custom_project') {
@@ -282,12 +289,6 @@ export default function InternshipPage() {
         nextValues.customProjectTitle = reg.selectedPathwayTitle || '';
       } else {
         nextValues.selectedPathwayId = reg.selectedPathwayId || '';
-        const matchedCourse = internshipCourses.find(
-          (c) => c.pathwayId === reg.selectedPathwayId
-        );
-        if (matchedCourse?.subject && ['Physics', 'Mathematics', 'Chemistry'].includes(matchedCourse.subject)) {
-          setBscSubject(matchedCourse.subject as 'Physics' | 'Mathematics' | 'Chemistry');
-        }
       }
     } else if (pre) {
       if (pre.collegeId) {
@@ -296,10 +297,15 @@ export default function InternshipPage() {
         nextValues.collegeId = 'other';
         nextValues.customCollegeName = pre.collegeName;
       }
-      if (pre.programId) {
-        nextValues.programId = pre.programId;
+      if (pre.programId === 'prg_ba') nextValues.programId = 'opt_ba';
+      else if (pre.programId === 'prg_bcom' || pre.programId === 'prg_bba') nextValues.programId = 'opt_bcom_bba';
+      else if (pre.programId === 'prg_bca') nextValues.programId = 'opt_bca';
+      else if (pre.programId === 'prg_bsc') {
+        if (pre.streamId === 'str_bsc_med') nextValues.programId = 'opt_bsc_med';
+        else if (pre.streamId === 'str_bsc_biotech') nextValues.programId = 'opt_biotech';
+        else nextValues.programId = 'opt_bsc_pcm';
       }
-      if (pre.streamId) {
+      if (nextValues.programId === 'opt_bsc_pcm' && pre.streamId && ALLOWED_BSC_PCM_STREAM_IDS.includes(pre.streamId)) {
         nextValues.streamId = pre.streamId;
       }
       if (pre.yearOfStudy !== null && pre.yearOfStudy !== undefined && pre.yearOfStudy <= 4) {
@@ -326,21 +332,26 @@ export default function InternshipPage() {
     [colleges, watchedCollegeId]
   );
 
-  const selectedProgram = useMemo(
-    () => programs.find((p) => p.id === watchedProgramId) || null,
-    [programs, watchedProgramId]
-  );
+  const selectedProgram = useMemo(() => {
+    const opt = INTERNSHIP_COURSE_OPTIONS.find((o) => o.key === watchedProgramId);
+    if (!opt) return null;
+    return programs.find((p) => p.id === opt.programId) || null;
+  }, [programs, watchedProgramId, INTERNSHIP_COURSE_OPTIONS]);
 
   const programStreams = useMemo(() => {
+    if (watchedProgramId !== 'opt_bsc_pcm') return [];
     const raw = selectedProgram?.streams ?? [];
-    if (watchedProgramId === 'prg_bsc') {
-      return raw.filter((s) => ALLOWED_BSC_STREAM_IDS.includes(s.id));
-    }
-    return raw;
+    const filtered = raw.filter((s) => ALLOWED_BSC_PCM_STREAM_IDS.includes(s.id));
+    return filtered.length > 0
+      ? filtered
+      : [
+          { id: 'str_bsc_phy', name: 'Physics', sortOrder: 6 },
+          { id: 'str_bsc_math', name: 'Mathematics', sortOrder: 7 },
+          { id: 'str_bsc_chem', name: 'Chemistry', sortOrder: 8 },
+        ];
   }, [selectedProgram, watchedProgramId]);
   const isOtherCollege = watchedCollegeId === 'other';
-  const isOtherProgram = selectedProgram?.code === 'OTHER' || watchedProgramId === 'prg_other';
-  const needsBscSubject = watchedProgramId === 'prg_bsc' && watchedStreamId === 'str_bsc_nm';
+  const isOtherProgram = false;
 
   const isAcademicDetailsComplete = useMemo(() => {
     if ((watchedStudentName || '').trim().length < 2) return false;
@@ -371,47 +382,40 @@ export default function InternshipPage() {
   ]);
 
   const eligibleInternshipCourses = useMemo(() => {
-    if (!internshipCourses.length) return [];
-    if (!watchedProgramId || isOtherProgram) {
-      return internshipCourses;
+    if (!internshipCourses.length || !watchedProgramId) return [];
+    if (watchedProgramId === 'opt_ba') {
+      return internshipCourses.filter((c) => c.streamGroup === 'ARTS');
     }
-    if (watchedProgramId === 'prg_bsc' && watchedStreamId === 'str_bsc_cs') {
+    if (watchedProgramId === 'opt_bcom_bba') {
+      return internshipCourses.filter((c) => c.streamGroup === 'COMMERCE');
+    }
+    if (watchedProgramId === 'opt_bca') {
       return internshipCourses.filter((c) => c.streamGroup === 'CS_IT');
     }
-    if (needsBscSubject) {
-      if (!bscSubject) return [];
+    if (watchedProgramId === 'opt_bsc_med') {
+      return internshipCourses.filter((c) => c.streamGroup === 'SCIENCE_MED');
+    }
+    if (watchedProgramId === 'opt_biotech') {
+      return internshipCourses.filter((c) => c.streamGroup === 'BIOTECH');
+    }
+    if (watchedProgramId === 'opt_bsc_pcm') {
+      if (!watchedStreamId) return [];
       return internshipCourses.filter(
-        (c) => c.streamGroup === 'SCIENCE_PCM' && c.subject === bscSubject
+        (c) =>
+          c.streamGroup === 'SCIENCE_PCM' &&
+          (c.eligibleStreamIds.length === 0 || c.eligibleStreamIds.includes(watchedStreamId))
       );
     }
-    const filtered = internshipCourses.filter((c) => {
-      if (c.eligibleProgramIds.length > 0 && !c.eligibleProgramIds.includes(watchedProgramId)) {
-        return false;
-      }
-      if (watchedStreamId && c.excludeStreamIds.includes(watchedStreamId)) {
-        return false;
-      }
-      if (watchedProgramId === 'prg_bsc' && c.eligibleStreamIds.length > 0) {
-        if (watchedStreamId) {
-          return c.eligibleStreamIds.includes(watchedStreamId);
-        }
-        return c.streamGroup === 'SCIENCE_PCM';
-      }
-      return true;
-    });
-    return filtered.length > 0 ? filtered : internshipCourses;
-  }, [internshipCourses, watchedProgramId, watchedStreamId, isOtherProgram, needsBscSubject, bscSubject]);
+    return internshipCourses;
+  }, [internshipCourses, watchedProgramId, watchedStreamId]);
 
   const allowsCustomProject = useMemo(() => {
-    if (isOtherProgram || !watchedProgramId) return true;
     return (
-      ['prg_bcom', 'prg_bba', 'prg_mcom', 'prg_bca', 'prg_pgdca', 'prg_btech'].includes(
-        watchedProgramId
-      ) ||
-      (watchedProgramId === 'prg_bsc' &&
-        (watchedStreamId === 'str_bsc_cs' || (watchedStreamId === 'str_bsc_nm' && !!bscSubject)))
+      watchedProgramId === 'opt_bcom_bba' ||
+      watchedProgramId === 'opt_bca' ||
+      (watchedProgramId === 'opt_bsc_pcm' && !!watchedStreamId)
     );
-  }, [watchedProgramId, watchedStreamId, isOtherProgram, bscSubject]);
+  }, [watchedProgramId, watchedStreamId]);
 
   useEffect(() => {
     if (!eligibleInternshipCourses.length) return;
@@ -447,20 +451,22 @@ export default function InternshipPage() {
 
   const onSubmit = async (values: InternshipFormValues) => {
     try {
-      const otherProg =
-        programs.find((p) => p.id === values.programId)?.code === 'OTHER' ||
-        values.programId === 'prg_other';
+      const selectedOpt = INTERNSHIP_COURSE_OPTIONS.find((o) => o.key === values.programId);
+      const resolvedProgramId = selectedOpt ? selectedOpt.programId : values.programId;
+      const resolvedStreamId = selectedOpt?.fixedStreamId
+        ? selectedOpt.fixedStreamId
+        : values.streamId && values.streamId !== 'other_stream'
+        ? values.streamId
+        : null;
 
       await registerInternship({
         studentName: values.studentName.trim(),
         collegeId: values.collegeId === 'other' ? null : values.collegeId,
         collegeName: values.collegeId === 'other' ? (values.customCollegeName || '').trim() : null,
-        programId: otherProg ? null : values.programId,
-        programName: otherProg ? (values.customProgramName || '').trim() : null,
-        streamId:
-          values.streamId && values.streamId !== 'other_stream' ? values.streamId : null,
-        streamName:
-          values.streamId === 'other_stream' ? (values.customStreamName || '').trim() || null : null,
+        programId: resolvedProgramId,
+        programName: null,
+        streamId: resolvedStreamId,
+        streamName: null,
         yearOfStudy: Number(values.yearOfStudy),
         selectedPathwayId: values.selectedPathwayId,
         customProjectTitle:
@@ -1301,9 +1307,9 @@ export default function InternshipPage() {
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                {displayPrograms.map((p) => (
-                                  <SelectItem key={p.id} value={p.id}>
-                                    {formatProgramName(p.id, p.name)}
+                                {INTERNSHIP_COURSE_OPTIONS.map((opt) => (
+                                  <SelectItem key={opt.key} value={opt.key}>
+                                    {opt.label}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -1336,21 +1342,26 @@ export default function InternshipPage() {
                         />
                       )}
 
-                      {/* 4. Branch (only when course has streams) */}
+                      {/* 4. Branch / Specialization (Physics / Mathematics / Chemistry for B.Sc. PCM) */}
                       {programStreams.length > 0 && (
                         <FormField
                           control={form.control}
                           name="streamId"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Branch / Specialization</FormLabel>
+                              <FormLabel>
+                                Branch / Specialization <span className="text-destructive">*</span>
+                              </FormLabel>
                               <Select
                                 value={field.value || ''}
-                                onValueChange={field.onChange}
+                                onValueChange={(val) => {
+                                  field.onChange(val);
+                                  form.setValue('selectedPathwayId', '', { shouldValidate: false });
+                                }}
                               >
                                 <FormControl>
                                   <SelectTrigger data-testid="stream-select">
-                                    <SelectValue placeholder="Select branch (optional)" />
+                                    <SelectValue placeholder="Select Physics, Mathematics or Chemistry" />
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
@@ -1421,37 +1432,6 @@ export default function InternshipPage() {
                           Complete your name, college, course{programStreams.length > 0 ? ', branch/specialization' : ''}, and study year above to see your eligible internship projects &amp; tracks.
                         </div>
                       ) : (
-                      <>
-                        {needsBscSubject && (
-                          <div className="space-y-2 pt-1">
-                            <FormLabel>
-                              Select Your Subject (B.Sc. Non-Medical) <span className="text-destructive">*</span>
-                            </FormLabel>
-                            <div className="grid grid-cols-3 gap-2">
-                              {(['Physics', 'Mathematics', 'Chemistry'] as const).map((subj) => (
-                                <button
-                                  key={subj}
-                                  type="button"
-                                  data-testid={`bsc-subject-${subj.toLowerCase()}`}
-                                  onClick={() => {
-                                    setBscSubject(subj);
-                                    form.setValue('selectedPathwayId', '', { shouldValidate: false });
-                                  }}
-                                  className={cn(
-                                    'py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition-all',
-                                    bscSubject === subj
-                                      ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                                      : 'border-border bg-background hover:border-primary/40 text-foreground'
-                                  )}
-                                >
-                                  {subj}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {(!needsBscSubject || bscSubject) && (
                       <FormField
                         control={form.control}
                         name="selectedPathwayId"
@@ -1566,8 +1546,6 @@ export default function InternshipPage() {
                           </FormItem>
                         )}
                       />
-                        )}
-                      </>
                       )}
 
                       {isAcademicDetailsComplete && watchedPathwayId === 'other_project' && (
