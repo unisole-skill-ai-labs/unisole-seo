@@ -558,19 +558,15 @@ export default function InternshipPage() {
     prg_other: 'Other',
   };
 
-  const PROGRAM_ORDER = ['prg_ba', 'prg_bcom', 'prg_bca', 'prg_bsc', 'prg_btech', 'prg_pgdca', 'prg_ma', 'prg_mcom', 'prg_other'];
-  const displayPrograms = useMemo(() => {
-    return programs
-      .filter((p) => p.id !== 'prg_bba' || watchedProgramId === 'prg_bba')
-      .slice()
-      .sort((a, b) => {
-        const ia = PROGRAM_ORDER.indexOf(a.id);
-        const ib = PROGRAM_ORDER.indexOf(b.id);
-        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-      });
-  }, [programs, watchedProgramId]);
-
-  const formatProgramName = (programId?: string | null, fallbackName?: string | null) => {
+  const formatProgramName = (
+    programId?: string | null,
+    fallbackName?: string | null,
+    streamId?: string | null
+  ) => {
+    if (programId === 'prg_bsc') {
+      if (streamId === 'str_bsc_med') return 'B.Sc. Medical \u2013 Botany / Zoology';
+      if (streamId === 'str_bsc_biotech') return 'Biotechnology';
+    }
     if (programId && PROGRAM_DISPLAY_LABELS[programId]) {
       return PROGRAM_DISPLAY_LABELS[programId];
     }
@@ -998,8 +994,12 @@ export default function InternshipPage() {
                         Course &amp; Branch
                       </dt>
                       <dd className="mt-1 font-semibold text-foreground break-words">
-                        {formatProgramName(existingReg.programId, existingReg.programName)}
-                        {existingReg.streamName ? ` — ${existingReg.streamName}` : ''}
+                        {formatProgramName(existingReg.programId, existingReg.programName, existingReg.streamId)}
+                        {existingReg.streamId !== 'str_bsc_med' &&
+                        existingReg.streamId !== 'str_bsc_biotech' &&
+                        existingReg.streamName
+                          ? ` — ${existingReg.streamName}`
+                          : ''}
                       </dd>
                     </div>
                     <div>
