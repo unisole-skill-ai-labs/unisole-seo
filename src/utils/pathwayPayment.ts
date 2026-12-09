@@ -113,19 +113,24 @@ export async function initiatePathwayPayment({
     }
 
     // 2. Configure and Open Razorpay Checkout Modal
+    const rawContact = String(checkout.customerPhone || student.phone || '');
+    const normalizedContact = rawContact.replace(/\D/g, '').slice(-10);
+    const resolvedEmail = String(checkout.customerEmail || student.email || '').trim();
+    const prefill: Record<string, string> = {
+      name: checkout.customerName || student.name,
+      ...(normalizedContact.length === 10 ? { contact: normalizedContact } : {}),
+      ...(resolvedEmail && resolvedEmail !== 'student@unisole.org' ? { email: resolvedEmail } : {}),
+    };
+
     const options = {
       key: checkout.keyId || RAZORPAY_KEY_ID,
       amount: checkout.amountPaise,
       currency: checkout.currency || 'INR',
-      name: 'Unisole Innovation Lab',
+      name: 'Unisole Skill AI Labs',
       description: `Enrollment: ${pathway.title}`,
       order_id: checkout.razorpayOrderId,
       image: 'https://res.cloudinary.com/da3sqradg/image/upload/v1783159721/ajay_mokta_millionare_cr33xx.png',
-      prefill: {
-        name: checkout.customerName || student.name,
-        email: checkout.customerEmail || student.email || '',
-        contact: checkout.customerPhone || student.phone,
-      },
+      prefill,
       notes: {
         pathwayId: pathway.id,
         pathwayTitle: pathway.title,
