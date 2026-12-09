@@ -651,84 +651,204 @@ export default function InternshipPage() {
       </header>
 
       <main className="flex-1">
-        {/* 2. Minimal Registration-First Workspace */}
-        <section className="relative py-8 sm:py-12 px-4">
-          <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-            {/* Left Summary Column */}
-            <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-20">
-              <div className="space-y-3">
-                <div className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1 text-xs font-semibold text-foreground">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span>120 Hours · 8–10 Weeks · ₹988 Incl. GST</span>
-                </div>
-
-                <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground leading-[1.15]">
-                  Undergraduate Internship Registration
-                </h1>
-
-                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                  Verify your mobile number, select your college and stream project track, review your details, and complete your ₹988 program fee.
-                </p>
+        {/* 2. Hero */}
+        <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-primary-50/60 via-background to-background dark:from-primary-950/30 dark:via-background dark:to-background">
+          <div className="max-w-5xl mx-auto px-4 py-12 sm:py-16">
+            <div className="max-w-2xl space-y-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="violet" size="lg">120-Hour Program</Badge>
+                <Badge variant="default" size="lg">Live Classes &amp; Projects</Badge>
+                <Badge variant="emerald" size="lg">Industrial training cum internship</Badge>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5 space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Included in the 120-Hour Program
-                </p>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 text-sm">
-                  {[
-                    { icon: Video, text: 'Live mentor-led interactive classes' },
-                    { icon: Code2, text: 'Stream-specific real-world projects' },
-                    { icon: BookOpen, text: 'Weekly internship logbook support' },
-                    { icon: FileText, text: 'College-ready project report prep' },
-                    { icon: Mic, text: 'Viva & presentation preparation' },
-                    { icon: Award, text: 'QR-verified completion certificate' },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <li key={item.text} className="flex items-center gap-2.5 text-foreground/90">
-                        <span className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                          <Icon className="w-3.5 h-3.5" />
-                        </span>
-                        <span className="text-xs sm:text-sm font-medium">{item.text}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground leading-[1.12]">
+                Unisole Mandatory Industrial Training &amp; Internship
+              </h1>
+
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+                Complete your 120-hour industrial training cum internship registration in under two minutes with your phone number and college details.
+              </p>
+
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="brand"
+                  size="lg"
+                  onClick={scrollToRegister}
+                  className="min-h-[48px] px-6 text-sm sm:text-base font-bold"
+                >
+                  <span>{existingReg ? 'View my registration' : 'Register now'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
               </div>
             </div>
+          </div>
+        </section>
 
-            {/* Right Focused 3-Step Registration Card */}
-            <div id="register" className="lg:col-span-7 scroll-mt-20 space-y-4">
-              {/* Minimal Pill Stepper */}
-              <nav aria-label="Registration progress" className="grid grid-cols-3 gap-2">
-                {[
-                  { num: 1, label: 'Login' },
-                  { num: 2, label: 'Details & Course' },
-                  { num: 3, label: 'Review & Pay' },
-                ].map((s) => {
-                  const isDone = activeStep > s.num;
-                  const isCurrent = activeStep === s.num;
-                  return (
-                    <div
-                      key={s.num}
-                      className={cn(
-                        'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-colors',
-                        isCurrent
-                          ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                          : isDone
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                          : 'bg-card text-muted-foreground border-border'
-                      )}
-                    >
-                      <span className="font-mono font-bold">
-                        {isDone ? '✓' : s.num}
+        {/* 3. How it works */}
+        <section className="max-w-5xl mx-auto px-4 py-12 sm:py-14">
+          <div className="space-y-2 mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              How it works
+            </h2>
+            <p className="text-sm sm:text-base text-muted-foreground">
+              Four simple steps from phone verification to starting your training.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {[
+              {
+                step: '01',
+                title: 'Login with phone',
+                desc: 'Verify your 10-digit mobile number with a quick 4-digit OTP.',
+                icon: Phone,
+              },
+              {
+                step: '02',
+                title: 'Fill your details',
+                desc: 'Confirm your name, college, course, branch, and study year.',
+                icon: ClipboardCheck,
+              },
+              {
+                step: '03',
+                title: 'Get confirmed',
+                desc: 'See your registration summary immediately after submitting.',
+                icon: CheckCircle2,
+              },
+              {
+                step: '04',
+                title: 'Start training',
+                desc: 'Begin your 120-hour industrial training cum internship.',
+                icon: Rocket,
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Card key={item.step} variant="bordered" className="bg-card">
+                  <CardContent className="p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-mono font-bold text-muted-foreground">
+                        STEP {item.step}
                       </span>
-                      <span className="truncate">{s.label}</span>
                     </div>
-                  );
-                })}
-              </nav>
+                    <div>
+                      <h3 className="text-base font-bold text-foreground">{item.title}</h3>
+                      <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+
+        <Separator className="max-w-5xl mx-auto" />
+
+        {/* 4. What we will provide */}
+        <section className="max-w-5xl mx-auto px-4 py-12 sm:py-14">
+          <div className="space-y-2 mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              What we will provide
+            </h2>
+            <p className="text-sm sm:text-base text-muted-foreground">
+              Complete 120-hour industrial training cum internship support from classes to final certification.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                title: 'Live Classes',
+                desc: 'Interactive live classes led by mentors to build strong practical foundations.',
+                icon: Video,
+              },
+              {
+                title: 'Real-World Projects',
+                desc: 'Work on real-world projects that build practical skills and portfolio proof.',
+                icon: Code2,
+              },
+              {
+                title: 'We Maintain Your Logbook',
+                desc: 'We will maintain your internship logbook cleanly throughout the 120-hour program.',
+                icon: BookOpen,
+              },
+              {
+                title: 'Internship Report Preparation',
+                desc: 'We will prepare your complete internship report ready for college submission.',
+                icon: FileText,
+              },
+              {
+                title: 'Viva & Presentation Prep',
+                desc: 'We will prepare you thoroughly for your college viva and final presentation.',
+                icon: Mic,
+              },
+              {
+                title: 'Final Internship Certification',
+                desc: 'Receive your official verified internship completion certificate upon finishing.',
+                icon: Award,
+              },
+            ].map((b) => {
+              const Icon = b.icon;
+              return (
+                <Card key={b.title} variant="bordered" className="bg-card">
+                  <CardContent className="p-5 space-y-3">
+                    <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-foreground">{b.title}</h3>
+                      <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
+                        {b.desc}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 5. REGISTRATION CARD */}
+        <section
+          id="register"
+          className="scroll-mt-20 bg-secondary/40 dark:bg-zinc-900/40 border-y border-border py-12 sm:py-16 px-4"
+        >
+          <div className="max-w-2xl mx-auto space-y-6">
+            {/* Step Indicator */}
+            <nav aria-label="Registration progress" className="grid grid-cols-3 gap-2">
+              {[
+                { num: 1, label: 'Login' },
+                { num: 2, label: 'Details & Course' },
+                { num: 3, label: 'Review & Pay' },
+              ].map((s) => {
+                const isDone = activeStep > s.num;
+                const isCurrent = activeStep === s.num;
+                return (
+                  <div
+                    key={s.num}
+                    className={cn(
+                      'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-colors',
+                      isCurrent
+                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                        : isDone
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                        : 'bg-card text-muted-foreground border-border'
+                    )}
+                  >
+                    <span className="font-mono font-bold">
+                      {isDone ? '✓' : s.num}
+                    </span>
+                    <span>{s.label}</span>
+                  </div>
+                );
+              })}
+            </nav>
 
             {/* Card Body */}
             {!authed ? (
@@ -1490,18 +1610,17 @@ export default function InternshipPage() {
                 </CardContent>
               </Card>
             )}
-            </div>
           </div>
         </section>
 
-        {/* 3. Compact FAQ */}
-        <section className="max-w-3xl mx-auto px-4 py-10 sm:py-12 border-t border-border mb-16 sm:mb-0">
-          <div className="space-y-1 mb-5">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+        {/* 6. FAQ */}
+        <section className="max-w-3xl mx-auto px-4 py-12 sm:py-16">
+          <div className="space-y-2 mb-6">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Frequently asked questions
             </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              Quick answers about the 120-hour internship program.
+            <p className="text-sm sm:text-base text-muted-foreground">
+              Quick answers about the mandatory industrial training cum internship.
             </p>
           </div>
 
@@ -1509,22 +1628,56 @@ export default function InternshipPage() {
             <AccordionItem value="eligible">
               <AccordionTrigger>Who is eligible for this program?</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                Undergraduate students across BA, B.Com / BBA, BCA / CS, B.Sc. (Physics / Mathematics / Chemistry), B.Sc. Medical (Botany / Zoology), and Biotechnology.
+                This program is designed for college students completing their mandatory industrial training cum internship.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="duration">
-              <AccordionTrigger>What is the duration and program fee?</AccordionTrigger>
+              <AccordionTrigger>What is the duration of the internship?</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                The structured internship runs for 120 hours across 8–10 weeks. The all-inclusive program fee is ₹988.00 per student (₹837.29 base fee + 18% GST of ₹150.71).
+                The industrial training cum internship runs for 120 hours.
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="mandatory">
+              <AccordionTrigger>Is this training mandatory?</AccordionTrigger>
+              <AccordionContent className="text-muted-foreground">
+                Yes, this is Unisole&apos;s mandatory 120-hour industrial training cum internship program for eligible college students.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="other">
-              <AccordionTrigger>What if my college or project topic isn&apos;t listed?</AccordionTrigger>
+              <AccordionTrigger>What if my college or branch isn&apos;t listed?</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                Select &ldquo;Other (my college is not listed)&rdquo; in the college picker or &ldquo;Other&rdquo; in the project selection to enter your details manually.
+                Select &ldquo;Other (my college is not listed)&rdquo; in the college picker or &ldquo;Other&rdquo; in the course/branch selector and type your details manually.
               </AccordionContent>
             </AccordionItem>
           </Accordion>
+        </section>
+
+        {/* 7. Footer CTA */}
+        <section className="border-t border-border bg-secondary/30 dark:bg-zinc-900/30 py-12 px-4 mb-16 sm:mb-0">
+          <div className="max-w-3xl mx-auto text-center space-y-4">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+              <Briefcase className="w-4 h-4" />
+              <span>120-Hour Industrial Training cum Internship</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Ready to confirm your seat?
+            </h2>
+            <p className="text-sm sm:text-base text-muted-foreground">
+              Verify your mobile number and submit your academic details in less than two minutes.
+            </p>
+            <div className="pt-2">
+              <Button
+                type="button"
+                variant="brand"
+                size="lg"
+                onClick={scrollToRegister}
+                className="min-h-[48px] px-6 font-bold"
+              >
+                <span>{existingReg ? 'View my registration' : 'Register now'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
         </section>
       </main>
     </div>
