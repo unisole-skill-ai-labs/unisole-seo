@@ -18,13 +18,14 @@ import { initiatePathwayPayment } from '../utils/pathwayPayment';
 import { getLmsUrl, openLmsWithSso } from '../utils/sso';
 import Input from '../components/ui/Input';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
-import HowItWorksSection from '../components/internship/HowItWorksSection';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '../components/ui/accordion';
+import RevealSection from '../components/internship/RevealSection';
 import WhatYouGetSection from '../components/internship/WhatYouGetSection';
-import ChooseYourPathSection, {
-  type CourseTrackDisplayItem,
-} from '../components/internship/ChooseYourPathSection';
-import CertificateTrustSection from '../components/internship/CertificateTrustSection';
-import PricingAndCtaSections from '../components/internship/PricingAndCtaSections';
 import {
   Command,
   CommandEmpty,
@@ -621,19 +622,6 @@ export default function InternshipPage() {
   const stepLabel =
     activeStep === 1 ? 'Step 1 of 3 · Mobile verification' : activeStep === 2 ? 'Step 2 of 3 · Your details' : 'Step 3 of 3 · Review & pay';
 
-  const courseDisplayTracks: CourseTrackDisplayItem[] = useMemo(
-    () =>
-      INTERNSHIP_COURSE_OPTIONS.map((opt) => {
-        const [shortLabel, subtitle] = opt.label.split(' – ');
-        return {
-          key: opt.key,
-          shortLabel: shortLabel || opt.label,
-          subtitle: subtitle || 'Applied 120-hour project',
-        };
-      }),
-    [INTERNSHIP_COURSE_OPTIONS]
-  );
-
   const heroDurationValue = useMemo(() => {
     const raw = internshipCourses[0]?.duration || '';
     const match = raw.match(/(\d+[–-]\d+)\s*Weeks?/i);
@@ -643,46 +631,32 @@ export default function InternshipPage() {
   const heroPricePaise = internshipCourses[0]?.pricePaise ?? totalPaise;
   const heroPriceDisplay = formatRupees(heroPricePaise, heroPricePaise % 100 === 0 ? 0 : 2);
 
-  const scrollToRegister = () => {
-    const cardEl = document.getElementById('register');
-    if (!cardEl) return;
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    cardEl.scrollIntoView({
-      behavior: reducedMotion ? 'auto' : 'smooth',
-      block: 'start',
-    });
-    if (activeStep === 1) {
-      window.setTimeout(() => {
-        const firstInput = cardEl.querySelector<HTMLInputElement>(
-          'input:not([type="hidden"]):not([disabled])'
-        );
-        firstInput?.focus({ preventScroll: true });
-      }, reducedMotion ? 0 : 250);
-    }
-  };
+  const HOW_IT_WORKS_STEPS = [
+    { num: '01', title: 'Verify mobile', desc: '4-digit WhatsApp code' },
+    { num: '02', title: 'Add details', desc: 'College, degree & topic' },
+    { num: '03', title: 'Confirm seat', desc: `Pay ${heroPriceDisplay} fee` },
+    { num: '04', title: 'Start training', desc: 'Open learning portal' },
+  ];
 
   return (
     <div
-      className="min-h-screen bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col antialiased"
+      className="internship-brand-scope min-h-screen bg-white dark:bg-zinc-950 text-[var(--int-text)] flex flex-col antialiased"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif' }}
     >
-      {/* 1. Minimal Header */}
-      <header className="sticky top-0 z-40 h-14 border-b border-zinc-200/70 dark:border-zinc-800/70 bg-[#fbfbfd]/85 dark:bg-zinc-950/85 backdrop-blur-md">
+      {/* 1. Minimal Header with Real Unisole Logo */}
+      <header className="sticky top-0 z-40 h-14 border-b border-zinc-200/70 dark:border-zinc-800/70 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
         <div className="max-w-[1120px] mx-auto h-full px-4 flex items-center justify-between gap-4">
           <Link
             to="/"
-            className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 hover:opacity-80 transition-opacity min-h-[44px]"
+            className="inline-flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-[var(--int-text)] hover:opacity-80 transition-opacity min-h-[44px]"
           >
-            <img
-              src="/unisole-brand-logo.png"
-              alt="Unisole"
-              className="h-6 w-auto object-contain"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
+            <span className="w-7 h-7 rounded-lg bg-black overflow-hidden flex items-center justify-center shrink-0">
+              <img
+                src="/images/unisole-logo.png"
+                alt="Unisole"
+                className="w-full h-full object-cover"
+              />
+            </span>
             <span>Unisole</span>
           </Link>
 
@@ -691,7 +665,7 @@ export default function InternshipPage() {
               <SheetTrigger asChild>
                 <button
                   type="button"
-                  className="text-xs sm:text-sm font-medium text-muted-foreground hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors min-h-[44px] inline-flex items-center cursor-pointer"
+                  className="text-xs sm:text-sm font-medium text-[var(--int-muted)] hover:text-[var(--int-primary)] transition-colors min-h-[44px] inline-flex items-center cursor-pointer"
                 >
                   Program Info
                 </button>
@@ -732,7 +706,7 @@ export default function InternshipPage() {
 
             <Link
               to="/"
-              className="text-xs sm:text-sm font-medium text-muted-foreground hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors min-h-[44px] inline-flex items-center"
+              className="text-xs sm:text-sm font-medium text-[var(--int-muted)] hover:text-[var(--int-primary)] transition-colors min-h-[44px] inline-flex items-center"
             >
               Back to home
             </Link>
@@ -741,60 +715,89 @@ export default function InternshipPage() {
       </header>
 
       <main className="flex-1">
-        {/* 2. Hero + Registration Card (#fbfbfd tint + 1px hairline border) */}
-        <section className="bg-[#fbfbfd] dark:bg-zinc-950 border-b border-zinc-200/70 dark:border-zinc-800/70">
-          <div className="max-w-[1120px] mx-auto px-4 pt-6 pb-12 sm:py-12 lg:py-16">
+        {/* 1. Hero + Registration Card (soft brand tint + subtle radial glow) */}
+        <section
+          className="relative overflow-hidden bg-[var(--int-tint)] border-b border-zinc-200/70 dark:border-zinc-800/70"
+          style={{
+            backgroundImage:
+              'radial-gradient(640px circle at 16% 18%, var(--int-glow), transparent 70%)',
+          }}
+        >
+          <div className="max-w-[1120px] mx-auto px-4 pt-6 pb-10 sm:py-12 lg:py-14">
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_480px] gap-8 lg:gap-12 items-start">
-              {/* Left Column: Headline, Subline & Facts Row */}
-              <div className="space-y-5 lg:pt-6">
-                <p className="text-xs sm:text-sm font-medium text-muted-foreground">
+              {/* Left Column: Headline, Facts Row & Slim 4-Step Strip */}
+              <div className="space-y-5 lg:pt-4">
+                <p className="text-xs sm:text-sm font-semibold text-[var(--int-primary)]">
                   Industrial Training cum Internship
                 </p>
-                <h1 className="text-[clamp(2.25rem,4.5vw,4rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-zinc-900 dark:text-zinc-50">
-                  Learn by building. Get certified.
+                <h1 className="text-[clamp(2.2rem,4.4vw,3.75rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-[var(--int-text)]">
+                  Learn by building.{' '}
+                  <span className="text-[var(--int-primary)]">Get certified.</span>
                 </h1>
-                <p className="text-[15px] sm:text-[18px] text-muted-foreground leading-relaxed max-w-lg">
+                <p className="text-[15px] sm:text-[18px] text-[var(--int-muted)] leading-relaxed max-w-lg">
                   120 hours of live mentorship, a real project, and a verified certificate.
                 </p>
 
-                {/* 4-item hairline-divided Facts Row */}
-                <dl className="pt-3 sm:pt-5 grid grid-cols-2 sm:grid-cols-4 gap-y-4 border-t border-zinc-200/70 dark:border-zinc-800/80">
+                {/* 4-item hairline-divided Facts Row (includes Price) */}
+                <dl className="pt-3 sm:pt-4 grid grid-cols-2 sm:grid-cols-4 gap-y-4 border-t border-zinc-200/80 dark:border-zinc-800/80">
                   <div className="pr-4 sm:border-r sm:border-zinc-200/80 dark:sm:border-zinc-800">
-                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 tabular-nums">
+                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--int-text)] tabular-nums">
                       120 hrs
                     </dt>
-                    <dd className="text-xs text-muted-foreground mt-0.5">Live training</dd>
+                    <dd className="text-xs text-[var(--int-muted)] mt-0.5">Live training</dd>
                   </div>
                   <div className="pl-4 sm:px-4 border-l border-zinc-200/80 dark:border-zinc-800 sm:border-l-0 sm:border-r">
-                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 tabular-nums">
+                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--int-text)] tabular-nums">
                       {heroDurationValue}
                     </dt>
-                    <dd className="text-xs text-muted-foreground mt-0.5">Flexible duration</dd>
+                    <dd className="text-xs text-[var(--int-muted)] mt-0.5">Flexible duration</dd>
                   </div>
                   <div className="pr-4 sm:px-4 sm:border-r sm:border-zinc-200/80 dark:sm:border-zinc-800">
-                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 tabular-nums">
-                      1 project
+                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--int-text)] tabular-nums">
+                      {heroPriceDisplay}
                     </dt>
-                    <dd className="text-xs text-muted-foreground mt-0.5">Real-world</dd>
+                    <dd className="text-xs text-[var(--int-muted)] mt-0.5">incl. 18% GST</dd>
                   </div>
                   <div className="pl-4 border-l border-zinc-200/80 dark:border-zinc-800 sm:border-l-0">
-                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+                    <dt className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--int-text)]">
                       Certified
                     </dt>
-                    <dd className="text-xs text-muted-foreground mt-0.5">Verified</dd>
+                    <dd className="text-xs text-[var(--int-muted)] mt-0.5">Verified</dd>
                   </div>
                 </dl>
+
+                {/* Slim 4-step "How it works" Strip */}
+                <div className="pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                  <p className="text-xs font-medium text-[var(--int-muted)] mb-3">
+                    How it works
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
+                    {HOW_IT_WORKS_STEPS.map((s) => (
+                      <div key={s.num} className="space-y-0.5">
+                        <span className="text-xs font-semibold text-[var(--int-primary)] tabular-nums block">
+                          {s.num}
+                        </span>
+                        <p className="text-sm font-semibold text-[var(--int-text)] leading-snug">
+                          {s.title}
+                        </p>
+                        <p className="text-xs text-[var(--int-muted)] leading-snug">
+                          {s.desc}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               {/* Right Column: Registration Card (sticky on lg+ with viewport max-height) */}
               <div
                 id="register"
-                className="w-full max-w-[540px] mx-auto lg:max-w-none lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 sm:p-7 scroll-mt-20"
+                className="w-full max-w-[540px] mx-auto lg:max-w-none lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 sm:p-7 scroll-mt-20"
               >
                 {/* Step Indicator inside Card */}
                 {!existingEnrollment && !optionsError && (
                   <div className="mb-5 pb-4 border-b border-zinc-100 dark:border-zinc-800/80 space-y-2" aria-label="Registration progress">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <div className="flex items-center justify-between text-xs text-[var(--int-muted)]">
                       <span>{stepLabel}</span>
                       <div className="flex items-center gap-1.5" aria-hidden="true">
                         {[1, 2, 3].map((stepNum) => (
@@ -803,9 +806,9 @@ export default function InternshipPage() {
                             className={cn(
                               'h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none',
                               activeStep === stepNum
-                                ? 'w-4 bg-zinc-900 dark:bg-zinc-100'
+                                ? 'w-4 bg-[var(--int-primary)]'
                                 : activeStep > stepNum
-                                ? 'w-1.5 bg-zinc-900/60 dark:bg-zinc-100/60'
+                                ? 'w-1.5 bg-[var(--int-primary)]/50'
                                 : 'w-1.5 bg-zinc-300 dark:bg-zinc-700'
                             )}
                           />
@@ -821,7 +824,7 @@ export default function InternshipPage() {
                       className="h-1 w-full rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden"
                     >
                       <div
-                        className="h-full bg-zinc-900 dark:bg-zinc-100 rounded-full transition-all duration-200 motion-reduce:transition-none"
+                        className="h-full bg-[var(--int-primary)] rounded-full transition-all duration-200 motion-reduce:transition-none"
                         style={{ width: `${(activeStep / 3) * 100}%` }}
                       />
                     </div>
@@ -839,7 +842,7 @@ export default function InternshipPage() {
               <button
                 type="button"
                 onClick={() => refetchOptions()}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-[var(--int-primary)] hover:bg-[var(--int-primary-hover)] text-[var(--int-primary-fg)] text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
                 <span>Retry</span>
@@ -880,7 +883,7 @@ export default function InternshipPage() {
               data-testid="enrollment-confirmed-card"
             >
               <div className="space-y-2">
-                <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-[var(--int-icon-bg)] text-[var(--int-primary)] flex items-center justify-center">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
@@ -931,7 +934,7 @@ export default function InternshipPage() {
                   type="button"
                   disabled={isRedirectingLms}
                   onClick={handleOpenPortal}
-                  className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-[var(--int-primary)] hover:bg-[var(--int-primary-hover)] text-[var(--int-primary-fg)] text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
                 >
                   {isRedirectingLms ? (
                     <>
@@ -962,7 +965,7 @@ export default function InternshipPage() {
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer"
+                    className="font-medium text-[var(--int-primary)] hover:underline underline-offset-4 cursor-pointer"
                   >
                     Not you? Sign out
                   </button>
@@ -987,7 +990,7 @@ export default function InternshipPage() {
                 <button
                   type="button"
                   onClick={() => setIsEditing(true)}
-                  className="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer shrink-0 min-h-[36px]"
+                  className="text-xs sm:text-sm font-medium text-[var(--int-primary)] hover:underline underline-offset-4 cursor-pointer shrink-0 min-h-[36px]"
                 >
                   Edit
                 </button>
@@ -1066,7 +1069,7 @@ export default function InternshipPage() {
                 disabled={isPaying}
                 onClick={handlePayProgramFee}
                 data-testid="pay-internship-btn"
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-[var(--int-primary)] hover:bg-[var(--int-primary-hover)] text-[var(--int-primary-fg)] text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
               >
                 {isPaying ? (
                   <>
@@ -1084,7 +1087,7 @@ export default function InternshipPage() {
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer"
+                    className="font-medium text-[var(--int-primary)] hover:underline underline-offset-4 cursor-pointer"
                   >
                     Not you? Sign out
                   </button>
@@ -1121,7 +1124,7 @@ export default function InternshipPage() {
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="text-xs font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer"
+                      className="text-xs font-medium text-[var(--int-primary)] hover:underline underline-offset-4 cursor-pointer"
                     >
                       Not you? Sign out
                     </button>
@@ -1561,7 +1564,7 @@ export default function InternshipPage() {
                       type="submit"
                       disabled={isSaving}
                       data-testid="submit-internship-btn"
-                      className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-[var(--int-primary)] hover:bg-[var(--int-primary-hover)] text-[var(--int-primary-fg)] text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none cursor-pointer disabled:opacity-50"
                     >
                       {isSaving ? (
                         <>
@@ -1582,31 +1585,61 @@ export default function InternshipPage() {
           </div>
         </section>
 
-        {/* 3. How it works (white) */}
-        <HowItWorksSection />
-
-        {/* 4. What you'll get (#f5f5f7) */}
+        {/* 2. What you'll get (white) */}
         <WhatYouGetSection />
 
-        {/* 5. Choose your path (white) */}
-        <ChooseYourPathSection tracks={courseDisplayTracks} />
+        {/* 3. FAQ (soft brand tint) */}
+        <section className="bg-[var(--int-tint)] py-12 lg:py-16 px-4">
+          <RevealSection className="max-w-[720px] mx-auto">
+            <h2 className="text-[28px] sm:text-[36px] font-semibold tracking-[-0.025em] leading-[1.12] text-[var(--int-text)] mb-6">
+              Questions
+            </h2>
 
-        {/* 6. Certificate & Trust (#f5f5f7) */}
-        <CertificateTrustSection collegeCount={colleges.length} />
-
-        {/* 7 & 8. Pricing (white), FAQ (#f5f5f7), Final CTA (white) & Footer */}
-        <PricingAndCtaSections
-          priceDisplay={heroPriceDisplay}
-          ctaLabel={
-            existingEnrollment
-              ? 'View enrollment'
-              : existingReg
-              ? 'Complete registration'
-              : 'Register now'
-          }
-          onRegisterClick={scrollToRegister}
-        />
+            <Accordion type="single" collapsible className="w-full">
+              <AccordionItem value="eligible">
+                <AccordionTrigger className="text-base font-medium text-left hover:text-[var(--int-primary)]">
+                  Who is eligible for this programme?
+                </AccordionTrigger>
+                <AccordionContent className="text-sm text-[var(--int-muted)] leading-relaxed">
+                  Undergraduate students across BA, B.Com, BBA, BCA, B.Sc. (Physics, Mathematics, Chemistry, Medical), and Biotechnology completing their 120-hour industrial training cum internship.
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="duration">
+                <AccordionTrigger className="text-base font-medium text-left hover:text-[var(--int-primary)]">
+                  What is the duration and format?
+                </AccordionTrigger>
+                <AccordionContent className="text-sm text-[var(--int-muted)] leading-relaxed">
+                  120 hours across 8–10 weeks with live online mentorship, applied project work, weekly logbook support, report preparation, and viva guidance.
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="other">
+                <AccordionTrigger className="text-base font-medium text-left hover:text-[var(--int-primary)]">
+                  What if my college isn&apos;t listed?
+                </AccordionTrigger>
+                <AccordionContent className="text-sm text-[var(--int-muted)] leading-relaxed">
+                  Select &ldquo;Other (my college is not listed)&rdquo; in the college picker and enter your full college name manually.
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="credits">
+                <AccordionTrigger className="text-base font-medium text-left hover:text-[var(--int-primary)]">
+                  How does college evaluation and credit mapping work?
+                </AccordionTrigger>
+                <AccordionContent className="text-sm text-[var(--int-muted)] leading-relaxed">
+                  Your host college retains complete academic authority over evaluation, internal marks, and credit award under university norms, supported by your Unisole logbook, report, and verified certificate.
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </RevealSection>
+        </section>
       </main>
+
+      {/* 4. Minimal Footer (white) */}
+      <footer className="bg-white dark:bg-zinc-950 border-t border-zinc-200/70 dark:border-zinc-800/70 py-6 px-4">
+        <div className="max-w-[1120px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--int-muted)]">
+          <span>Unisole Skill AI Labs</span>
+          <span>120-Hour Industrial Training cum Internship · {heroPriceDisplay} incl. 18% GST</span>
+        </div>
+      </footer>
     </div>
   );
 }

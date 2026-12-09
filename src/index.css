@@ -229,3 +229,28 @@
 .animate-team-marquee:hover {
   animation-play-state: paused;
 }
+
+/* Scoped brand tokens for /internship page (Logo Blue family) */
+.internship-brand-scope {
+  --int-primary: #2563EB;
+  --int-primary-hover: #1D4ED8;
+  --int-primary-fg: #FFFFFF;
+  --int-logo-blue: #79ABE1;
+  --int-tint: #F3F8FE;
+  --int-icon-bg: rgba(37, 99, 235, 0.10);
+  --int-glow: rgba(121, 171, 225, 0.22);
+  --int-text: #09090B;
+  --int-muted: #52525B;
+}
+
+.dark .internship-brand-scope {
+  --int-primary: #79ABE1;
+  --int-primary-hover: #93BDEB;
+  --int-primary-fg: #09090B;
+  --int-logo-blue: #79ABE1;
+  --int-tint: rgba(121, 171, 225, 0.08);
+  --int-icon-bg: rgba(121, 171, 225, 0.14);
+  --int-glow: rgba(121, 171, 225, 0.14);
+  --int-text: #FAFAFA;
+  --int-muted: #A1A1AA;
+}

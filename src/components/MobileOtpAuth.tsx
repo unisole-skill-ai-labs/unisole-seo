@@ -416,7 +416,7 @@ export default function MobileOtpAuth({
             <div
               className={
                 isInternshipMode
-                  ? 'relative flex items-center rounded-xl border border-border bg-background focus-within:border-foreground focus-within:ring-2 focus-within:ring-foreground/10 transition-all overflow-hidden min-h-[50px]'
+                  ? 'relative flex items-center rounded-xl border border-border bg-background focus-within:border-[var(--int-primary)] focus-within:ring-2 focus-within:ring-[var(--int-primary)]/20 transition-all overflow-hidden min-h-[50px]'
                   : 'relative flex items-center rounded-xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/80 focus-within:border-emerald-500 dark:focus-within:border-emerald-500 transition-colors overflow-hidden min-h-[44px]'
               }
             >
@@ -465,7 +465,7 @@ export default function MobileOtpAuth({
             disabled={isSendingOtp || phone.replace(/\D/g, '').length !== 10}
             className={
               isInternshipMode
-                ? 'w-full inline-flex items-center justify-center font-semibold px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none gap-2 text-sm min-h-[50px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+                ? 'w-full inline-flex items-center justify-center font-semibold px-5 py-3 rounded-xl bg-[var(--int-primary)] hover:bg-[var(--int-primary-hover)] text-[var(--int-primary-fg)] transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none gap-2 text-sm min-h-[50px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
                 : 'w-full inline-flex items-center justify-center font-extrabold px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition-all duration-150 active:scale-[0.98] gap-2 text-xs min-h-[44px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
             }
           >
@@ -508,7 +508,7 @@ export default function MobileOtpAuth({
                   setErrorMsg('');
                   setSuccessMsg('');
                 }}
-                className="text-xs font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer shrink-0 ml-3"
+                className="text-xs font-medium text-[var(--int-primary)] hover:underline underline-offset-4 cursor-pointer shrink-0 ml-3"
               >
                 Change
               </button>
@@ -597,7 +597,7 @@ export default function MobileOtpAuth({
             disabled={isVerifyingOtp || otp.trim().length !== 4}
             className={
               isInternshipMode
-                ? 'w-full inline-flex items-center justify-center font-semibold px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none gap-2 text-sm min-h-[50px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+                ? 'w-full inline-flex items-center justify-center font-semibold px-5 py-3 rounded-xl bg-[var(--int-primary)] hover:bg-[var(--int-primary-hover)] text-[var(--int-primary-fg)] transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none gap-2 text-sm min-h-[50px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
                 : 'w-full inline-flex items-center justify-center font-extrabold px-4 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 dark:text-zinc-900 text-white transition-all duration-150 active:scale-[0.98] gap-2 text-xs min-h-[44px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm'
             }
           >
@@ -642,7 +642,7 @@ export default function MobileOtpAuth({
                 disabled={isSendingOtp}
                 className={
                   isInternshipMode
-                    ? 'text-xs font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:opacity-75 cursor-pointer disabled:opacity-50'
+                    ? 'text-xs font-medium text-[var(--int-primary)] hover:underline underline-offset-4 cursor-pointer disabled:opacity-50'
                     : 'text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer'
                 }
               >
