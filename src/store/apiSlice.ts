@@ -262,6 +262,7 @@ export const apiSlice = createApi({
         duration: string;
         streamGroup: string;
         streamLabel: string;
+        subject?: string | null;
         eligibleProgramIds: string[];
         eligibleStreamIds: string[];
         excludeStreamIds: string[];
