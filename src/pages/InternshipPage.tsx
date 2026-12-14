@@ -872,6 +872,9 @@ export default function InternshipPage() {
                 </Alert>
               )}
               <MobileOtpAuth source="INTERNSHIP" onSuccess={handleAuthSuccess} />
+              <p className="text-xs text-muted-foreground text-center">
+                Already filled the registration form? Sign in with the same WhatsApp number to pre-fill your details.
+              </p>
             </div>
           ) : existingEnrollment ? (
             /* STEP 4: Confirmed */
@@ -1128,6 +1131,21 @@ export default function InternshipPage() {
                   )}
                 </div>
               </div>
+
+              {!existingReg &&
+                Boolean(
+                  myRegData?.prefill?.collegeId ||
+                    myRegData?.prefill?.collegeName ||
+                    myRegData?.prefill?.programId
+                ) && (
+                  <Alert className="rounded-xl border-[var(--int-primary)]/30 bg-[var(--int-tint)]">
+                    <CheckCircle2 className="w-4 h-4 text-[var(--int-primary)]" />
+                    <AlertTitle className="text-xs sm:text-sm">Details pre-filled</AlertTitle>
+                    <AlertDescription className="text-xs">
+                      Please verify your details below and choose your internship topic to proceed to payment.
+                    </AlertDescription>
+                  </Alert>
+                )}
 
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
