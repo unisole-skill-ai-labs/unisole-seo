@@ -34,8 +34,9 @@ export default function ApplyInternshipPage() {
 
   useEffect(() => {
     document.title = 'Apply for 6-Week NEP-2020 Internship | Unisole';
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const timer = window.setTimeout(() => {
-      window.location.href = MAILTO_URL;
+      window.location.href = isMobile ? MAILTO_URL : GMAIL_WEB_URL;
     }, 150);
     return () => window.clearTimeout(timer);
   }, []);
