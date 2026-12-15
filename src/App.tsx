@@ -22,6 +22,7 @@ const IaptLoginPage = lazy(() => import('./pages/IaptLoginPage'));
 const IaptPage = lazy(() => import('./pages/IaptPage'));
 const IaptNainPage = lazy(() => import('./pages/iapt/IaptNainPage'));
 const InternshipPage = lazy(() => import('./pages/InternshipPage'));
+const ApplyInternshipPage = lazy(() => import('./pages/ApplyInternshipPage'));
 const IaptWorkshopPage = lazy(() => import('./pages/iapt/IaptWorkshopPage'));
 const LiveAudiencePage = lazy(() => import('./pages/live/LiveAudiencePage'));
 const JoinSessionPage = lazy(() => import('./pages/live/JoinSessionPage'));
@@ -104,6 +105,8 @@ export default function App() {
             <Route path="/programs" element={<ProgramsPage />} />
             <Route path="/internship" element={<InternshipPage />} />
             <Route path="/intership" element={<Navigate to="/internship" replace />} />
+            <Route path="/apply-internship" element={<ApplyInternshipPage />} />
+            <Route path="/internship/apply" element={<Navigate to="/apply-internship" replace />} />
             <Route path="/pathways" element={<ProgramsPage />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/blogs" element={
