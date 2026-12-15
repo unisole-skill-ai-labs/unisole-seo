@@ -143,6 +143,7 @@ export default function InternshipPage() {
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [isPaying, setIsPaying] = useState<boolean>(false);
   const [isRedirectingLms, setIsRedirectingLms] = useState<boolean>(false);
+  const [awaitingPostAuthSync, setAwaitingPostAuthSync] = useState<boolean>(false);
 
   const hasHydratedRef = useRef<boolean>(false);
 
@@ -194,10 +195,19 @@ export default function InternshipPage() {
   const {
     data: myRegData,
     isLoading: myRegLoading,
+    isFetching: myRegFetching,
     refetch: refetchMyReg,
   } = useGetMyInternshipRegistrationQuery(undefined, {
     skip: !authed,
   });
+
+  useEffect(() => {
+    if (!authed) {
+      setAwaitingPostAuthSync(false);
+    } else if (myRegData && !myRegFetching) {
+      setAwaitingPostAuthSync(false);
+    }
+  }, [authed, myRegData, myRegFetching]);
 
   const [registerInternship, { isLoading: isSaving }] = useRegisterInternshipMutation();
 
@@ -479,9 +489,10 @@ export default function InternshipPage() {
 
   const handleAuthSuccess = () => {
     hasHydratedRef.current = false;
+    setAwaitingPostAuthSync(true);
     setAuthed(true);
     setSessionExpiredMsg('');
-    toast.success('Phone verified. Complete your registration below.');
+    toast.success('Phone verified.');
     if (authed) {
       refetchMyReg();
     }
@@ -851,7 +862,7 @@ export default function InternshipPage() {
                 <span>Retry</span>
               </button>
             </div>
-          ) : optionsLoading || (authed && myRegLoading && !myRegData) ? (
+          ) : optionsLoading || (authed && (myRegLoading || !myRegData || awaitingPostAuthSync)) ? (
             <div className="space-y-5 py-1" aria-label="Loading registration">
               <div className="space-y-2">
                 <Skeleton className="h-4 w-28" />
