@@ -176,14 +176,24 @@ export default function InternshipPage() {
   }, []);
 
   useEffect(() => {
-    const syncAuth = () => setAuthed(isAuthenticated());
+    const syncAuth = () => {
+      const nextAuthed = isAuthenticated();
+      if (!nextAuthed) {
+        dispatch(apiSlice.util.resetApiState());
+        hasHydratedRef.current = false;
+        setAwaitingPostAuthSync(false);
+      } else {
+        setAwaitingPostAuthSync(true);
+      }
+      setAuthed(nextAuthed);
+    };
     window.addEventListener('authChange', syncAuth);
     window.addEventListener('storage', syncAuth);
     return () => {
       window.removeEventListener('authChange', syncAuth);
       window.removeEventListener('storage', syncAuth);
     };
-  }, []);
+  }, [dispatch]);
 
   const {
     data: optionsData,
@@ -201,13 +211,23 @@ export default function InternshipPage() {
     skip: !authed,
   });
 
+  const currentSessionPhone = (getUserPhone() || '').replace(/\D/g, '').slice(-10);
+  const cachedRegPhone = (myRegData?.prefill?.phone || '').replace(/\D/g, '').slice(-10);
+  const isStaleUserCache = Boolean(
+    authed &&
+      myRegData &&
+      currentSessionPhone &&
+      cachedRegPhone &&
+      currentSessionPhone !== cachedRegPhone
+  );
+
   useEffect(() => {
     if (!authed) {
       setAwaitingPostAuthSync(false);
-    } else if (myRegData && !myRegFetching) {
+    } else if (myRegData && !myRegFetching && !isStaleUserCache) {
       setAwaitingPostAuthSync(false);
     }
-  }, [authed, myRegData, myRegFetching]);
+  }, [authed, myRegData, myRegFetching, isStaleUserCache]);
 
   const [registerInternship, { isLoading: isSaving }] = useRegisterInternshipMutation();
 
@@ -862,7 +882,7 @@ export default function InternshipPage() {
                 <span>Retry</span>
               </button>
             </div>
-          ) : optionsLoading || (authed && (myRegLoading || !myRegData || awaitingPostAuthSync)) ? (
+          ) : optionsLoading || (authed && (myRegLoading || !myRegData || awaitingPostAuthSync || isStaleUserCache)) ? (
             <div className="space-y-5 py-1" aria-label="Loading registration">
               <div className="space-y-2">
                 <Skeleton className="h-4 w-28" />
