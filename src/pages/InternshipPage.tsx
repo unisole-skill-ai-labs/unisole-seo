@@ -143,6 +143,7 @@ export default function InternshipPage() {
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [isPaying, setIsPaying] = useState<boolean>(false);
   const [isRedirectingLms, setIsRedirectingLms] = useState<boolean>(false);
+  const [awaitingPostAuthSync, setAwaitingPostAuthSync] = useState<boolean>(false);
 
   const hasHydratedRef = useRef<boolean>(false);
 
@@ -175,14 +176,21 @@ export default function InternshipPage() {
   }, []);
 
   useEffect(() => {
-    const syncAuth = () => setAuthed(isAuthenticated());
+    const syncAuth = () => {
+      const nextAuthed = isAuthenticated();
+      dispatch(apiSlice.util.resetApiState());
+      hasHydratedRef.current = false;
+      setIsEditing(false);
+      setAwaitingPostAuthSync(nextAuthed);
+      setAuthed(nextAuthed);
+    };
     window.addEventListener('authChange', syncAuth);
     window.addEventListener('storage', syncAuth);
     return () => {
       window.removeEventListener('authChange', syncAuth);
       window.removeEventListener('storage', syncAuth);
     };
-  }, []);
+  }, [dispatch]);
 
   const {
     data: optionsData,
@@ -194,10 +202,29 @@ export default function InternshipPage() {
   const {
     data: myRegData,
     isLoading: myRegLoading,
+    isFetching: myRegFetching,
     refetch: refetchMyReg,
   } = useGetMyInternshipRegistrationQuery(undefined, {
     skip: !authed,
   });
+
+  const currentSessionPhone = (getUserPhone() || '').replace(/\D/g, '').slice(-10);
+  const cachedRegPhone = (myRegData?.prefill?.phone || '').replace(/\D/g, '').slice(-10);
+  const isStaleUserCache = Boolean(
+    authed &&
+      myRegData &&
+      currentSessionPhone &&
+      cachedRegPhone &&
+      currentSessionPhone !== cachedRegPhone
+  );
+
+  useEffect(() => {
+    if (!authed) {
+      setAwaitingPostAuthSync(false);
+    } else if (myRegData && !myRegFetching && !isStaleUserCache) {
+      setAwaitingPostAuthSync(false);
+    }
+  }, [authed, myRegData, myRegFetching, isStaleUserCache]);
 
   const [registerInternship, { isLoading: isSaving }] = useRegisterInternshipMutation();
 
@@ -296,6 +323,12 @@ export default function InternshipPage() {
       }
       if (pre.yearOfStudy !== null && pre.yearOfStudy !== undefined && pre.yearOfStudy <= 4) {
         nextValues.yearOfStudy = String(pre.yearOfStudy);
+      }
+      if (pre.selectedPathwayId === 'pwy_int_custom_project') {
+        nextValues.selectedPathwayId = 'other_project';
+        nextValues.customProjectTitle = pre.customProjectTitle || '';
+      } else if (pre.selectedPathwayId) {
+        nextValues.selectedPathwayId = pre.selectedPathwayId;
       }
     }
 
@@ -473,9 +506,10 @@ export default function InternshipPage() {
 
   const handleAuthSuccess = () => {
     hasHydratedRef.current = false;
+    setAwaitingPostAuthSync(true);
     setAuthed(true);
     setSessionExpiredMsg('');
-    toast.success('Phone verified. Complete your registration below.');
+    toast.success('Phone verified.');
     if (authed) {
       refetchMyReg();
     }
@@ -845,7 +879,7 @@ export default function InternshipPage() {
                 <span>Retry</span>
               </button>
             </div>
-          ) : optionsLoading || (authed && myRegLoading && !myRegData) ? (
+          ) : optionsLoading || (authed && (myRegLoading || !myRegData || awaitingPostAuthSync || isStaleUserCache)) ? (
             <div className="space-y-5 py-1" aria-label="Loading registration">
               <div className="space-y-2">
                 <Skeleton className="h-4 w-28" />
@@ -872,6 +906,9 @@ export default function InternshipPage() {
                 </Alert>
               )}
               <MobileOtpAuth source="INTERNSHIP" onSuccess={handleAuthSuccess} />
+              <p className="text-xs text-muted-foreground text-center">
+                Already filled the registration form? Sign in with the same WhatsApp number to pre-fill your details.
+              </p>
             </div>
           ) : existingEnrollment ? (
             /* STEP 4: Confirmed */
@@ -1128,6 +1165,21 @@ export default function InternshipPage() {
                   )}
                 </div>
               </div>
+
+              {!existingReg &&
+                Boolean(
+                  myRegData?.prefill?.collegeId ||
+                    myRegData?.prefill?.collegeName ||
+                    myRegData?.prefill?.programId
+                ) && (
+                  <Alert className="rounded-xl border-[var(--int-primary)]/30 bg-[var(--int-tint)]">
+                    <CheckCircle2 className="w-4 h-4 text-[var(--int-primary)]" />
+                    <AlertTitle className="text-xs sm:text-sm">Details pre-filled</AlertTitle>
+                    <AlertDescription className="text-xs">
+                      Please verify your details below and choose your internship topic to proceed to payment.
+                    </AlertDescription>
+                  </Alert>
+                )}
 
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
