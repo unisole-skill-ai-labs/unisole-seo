@@ -178,13 +178,10 @@ export default function InternshipPage() {
   useEffect(() => {
     const syncAuth = () => {
       const nextAuthed = isAuthenticated();
-      if (!nextAuthed) {
-        dispatch(apiSlice.util.resetApiState());
-        hasHydratedRef.current = false;
-        setAwaitingPostAuthSync(false);
-      } else {
-        setAwaitingPostAuthSync(true);
-      }
+      dispatch(apiSlice.util.resetApiState());
+      hasHydratedRef.current = false;
+      setIsEditing(false);
+      setAwaitingPostAuthSync(nextAuthed);
       setAuthed(nextAuthed);
     };
     window.addEventListener('authChange', syncAuth);
