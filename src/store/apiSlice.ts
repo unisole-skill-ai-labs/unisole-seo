@@ -305,6 +305,8 @@ export const apiSlice = createApi({
         streamId: string | null;
         yearOfStudy: number | null;
         legacyBranch: string;
+        selectedPathwayId?: string | null;
+        customProjectTitle?: string | null;
       };
     }, void>({
       query: () => '/api/internship/my-registration',

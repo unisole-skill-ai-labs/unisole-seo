@@ -297,6 +297,12 @@ export default function InternshipPage() {
       if (pre.yearOfStudy !== null && pre.yearOfStudy !== undefined && pre.yearOfStudy <= 4) {
         nextValues.yearOfStudy = String(pre.yearOfStudy);
       }
+      if (pre.selectedPathwayId === 'pwy_int_custom_project') {
+        nextValues.selectedPathwayId = 'other_project';
+        nextValues.customProjectTitle = pre.customProjectTitle || '';
+      } else if (pre.selectedPathwayId) {
+        nextValues.selectedPathwayId = pre.selectedPathwayId;
+      }
     }
 
     form.reset(nextValues);
