@@ -282,6 +282,7 @@ export const apiSlice = createApi({
         streamId: string | null;
         streamName: string | null;
         yearOfStudy: number;
+        universityRollNumber?: string | null;
         selectedPathwayId: string | null;
         selectedPathwayTitle: string | null;
         createdAt: string;
@@ -305,6 +306,7 @@ export const apiSlice = createApi({
         streamId: string | null;
         yearOfStudy: number | null;
         legacyBranch: string;
+        universityRollNumber?: string | null;
         selectedPathwayId?: string | null;
         customProjectTitle?: string | null;
       };
@@ -321,6 +323,7 @@ export const apiSlice = createApi({
       streamId?: string | null;
       streamName?: string | null;
       yearOfStudy: number;
+      universityRollNumber?: string | null;
       selectedPathwayId?: string | null;
       customProjectTitle?: string | null;
     }>({

@@ -116,7 +116,7 @@ export default function ProgramInfoSheet({
                 tabIndex={-1}
                 className="mt-1 text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] leading-snug text-[var(--int-text)] outline-none"
               >
-                Industrial Training cum Internship
+                Internship Program
               </SheetTitle>
             </div>
 

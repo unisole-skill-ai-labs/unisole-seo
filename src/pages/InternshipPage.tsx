@@ -76,6 +76,11 @@ const internshipFormSchema = z
     streamId: z.string().optional(),
     customStreamName: z.string().trim().max(150, 'Branch name must be 150 characters or fewer.').optional(),
     yearOfStudy: z.string().min(1, 'Please select your study year.'),
+    universityRollNumber: z
+      .string()
+      .trim()
+      .max(64, 'University roll number must be 64 characters or fewer.')
+      .optional(),
     selectedPathwayId: z.string().min(1, 'Please select an internship topic.'),
     customProjectTitle: z.string().trim().max(200, 'Project topic must be 200 characters or fewer.').optional(),
   })
@@ -159,15 +164,16 @@ export default function InternshipPage() {
       streamId: '',
       customStreamName: '',
       yearOfStudy: '',
+      universityRollNumber: '',
       selectedPathwayId: '',
       customProjectTitle: '',
     },
   });
 
   useEffect(() => {
-    const title = 'Industrial Training cum Internship Registration | Unisole';
+    const title = 'Internship Program Registration | Unisole';
     const desc =
-      "Register for Unisole's mandatory 120-hour industrial training cum internship program for college students.";
+      "Register for Unisole's mandatory 120-hour internship program for college students.";
     document.title = title;
     setMetaTag('name', 'description', desc);
     setMetaTag('property', 'og:title', title);
@@ -276,6 +282,7 @@ export default function InternshipPage() {
       streamId: '',
       customStreamName: '',
       yearOfStudy: '',
+      universityRollNumber: '',
       selectedPathwayId: '',
       customProjectTitle: '',
     };
@@ -304,6 +311,7 @@ export default function InternshipPage() {
         nextValues.streamId = reg.streamId;
       }
       nextValues.yearOfStudy = String(reg.yearOfStudy);
+      nextValues.universityRollNumber = reg.universityRollNumber || pre?.universityRollNumber || '';
       if (reg.selectedPathwayId === 'pwy_int_custom_project') {
         nextValues.selectedPathwayId = 'other_project';
         nextValues.customProjectTitle = reg.selectedPathwayTitle || '';
@@ -323,6 +331,9 @@ export default function InternshipPage() {
       }
       if (pre.yearOfStudy !== null && pre.yearOfStudy !== undefined && pre.yearOfStudy <= 4) {
         nextValues.yearOfStudy = String(pre.yearOfStudy);
+      }
+      if (pre.universityRollNumber) {
+        nextValues.universityRollNumber = pre.universityRollNumber;
       }
       if (pre.selectedPathwayId === 'pwy_int_custom_project') {
         nextValues.selectedPathwayId = 'other_project';
@@ -498,6 +509,7 @@ export default function InternshipPage() {
       streamId: '',
       customStreamName: '',
       yearOfStudy: '',
+      universityRollNumber: '',
       selectedPathwayId: '',
       customProjectTitle: '',
     });
@@ -534,6 +546,7 @@ export default function InternshipPage() {
         streamId: resolvedStreamId,
         streamName: null,
         yearOfStudy: Number(values.yearOfStudy),
+        universityRollNumber: (values.universityRollNumber || '').trim() || null,
         selectedPathwayId: values.selectedPathwayId,
         customProjectTitle:
           values.selectedPathwayId === 'other_project'
@@ -759,7 +772,7 @@ export default function InternshipPage() {
               {/* Left Column: Headline, Facts Row & Slim 4-Step Strip */}
               <div className="space-y-5 lg:pt-4">
                 <p className="text-xs sm:text-sm font-semibold text-[var(--int-primary)]">
-                  Industrial Training cum Internship
+                  120-Hour Internship Program
                 </p>
                 <h1 className="text-[clamp(2.2rem,4.4vw,3.75rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-[var(--int-text)]">
                   Learn by building.{' '}
@@ -924,7 +937,7 @@ export default function InternshipPage() {
                   You&apos;re enrolled
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Your seat is confirmed for the 120-hour industrial training cum internship.
+                  Your seat is confirmed for the 120-hour internship program.
                 </p>
               </div>
 
@@ -1045,6 +1058,14 @@ export default function InternshipPage() {
                     {existingReg.collegeName}
                   </dd>
                 </div>
+                {existingReg.universityRollNumber && (
+                  <div className="py-3 flex items-baseline justify-between gap-4">
+                    <dt className="text-muted-foreground shrink-0">University roll no.</dt>
+                    <dd className="font-normal text-right text-zinc-900 dark:text-zinc-100 tabular-nums">
+                      {existingReg.universityRollNumber}
+                    </dd>
+                  </div>
+                )}
                 <div className="py-3 flex items-baseline justify-between gap-4">
                   <dt className="text-muted-foreground shrink-0">Course</dt>
                   <dd className="font-normal text-right text-zinc-900 dark:text-zinc-100">
@@ -1336,6 +1357,30 @@ export default function InternshipPage() {
                       />
                     )}
                   </div>
+
+                  {/* University Roll Number */}
+                  <FormField
+                    control={form.control}
+                    name="universityRollNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                          University Roll Number{' '}
+                          <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
+                        </FormLabel>
+                        <FormControl>
+                          <input
+                            type="text"
+                            placeholder="Enter your university roll number"
+                            data-testid="university-roll-number-input"
+                            className="w-full min-h-[48px] h-12 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-[var(--int-text)] placeholder:text-muted-foreground transition-colors hover:border-zinc-300 dark:hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[var(--int-primary)]/20 focus:border-[var(--int-primary)]"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
                   {/* Group C: Course & Stream */}
                   <div className="space-y-4">
@@ -1653,7 +1698,7 @@ export default function InternshipPage() {
                   Who is eligible for this programme?
                 </AccordionTrigger>
                 <AccordionContent className="text-sm text-[var(--int-muted)] leading-relaxed">
-                  Undergraduate students across BA, B.Com, BBA, BCA, B.Sc. (Physics, Mathematics, Chemistry, Medical), and Biotechnology completing their 120-hour industrial training cum internship.
+                  Undergraduate students across BA, B.Com, BBA, BCA, B.Sc. (Physics, Mathematics, Chemistry, Medical), and Biotechnology completing their 120-hour internship program.
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="duration">
@@ -1689,7 +1734,7 @@ export default function InternshipPage() {
       <footer className="bg-white dark:bg-zinc-950 border-t border-zinc-200/70 dark:border-zinc-800/70 py-6 px-4">
         <div className="max-w-[1120px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--int-muted)]">
           <span>Unisole Skill AI Labs</span>
-          <span>120-Hour Industrial Training cum Internship · {heroPriceDisplay} incl. 18% GST</span>
+          <span>120-Hour Internship Program · {heroPriceDisplay} incl. 18% GST</span>
         </div>
       </footer>
     </div>
