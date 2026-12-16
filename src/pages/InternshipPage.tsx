@@ -79,8 +79,8 @@ const internshipFormSchema = z
     universityRollNumber: z
       .string()
       .trim()
-      .max(64, 'University roll number must be 64 characters or fewer.')
-      .optional(),
+      .min(2, 'Please enter your university roll number (at least 2 characters).')
+      .max(64, 'University roll number must be 64 characters or fewer.'),
     selectedPathwayId: z.string().min(1, 'Please select an internship topic.'),
     customProjectTitle: z.string().trim().max(200, 'Project topic must be 200 characters or fewer.').optional(),
   })
@@ -355,6 +355,7 @@ export default function InternshipPage() {
   const watchedStreamId = form.watch('streamId');
   const watchedCustomStreamName = form.watch('customStreamName');
   const watchedYearOfStudy = form.watch('yearOfStudy');
+  const watchedRollNumber = form.watch('universityRollNumber');
   const watchedPathwayId = form.watch('selectedPathwayId');
 
   const selectedCollege = useMemo(
@@ -388,6 +389,7 @@ export default function InternshipPage() {
     if ((watchedStudentName || '').trim().length < 2) return false;
     if (!watchedCollegeId) return false;
     if (isOtherCollege && (watchedCustomCollegeName || '').trim().length < 2) return false;
+    if ((watchedRollNumber || '').trim().length < 2) return false;
     if (!watchedProgramId) return false;
     if (isOtherProgram && (watchedCustomProgramName || '').trim().length < 2) return false;
     if (programStreams.length > 0) {
@@ -403,6 +405,7 @@ export default function InternshipPage() {
     watchedCollegeId,
     isOtherCollege,
     watchedCustomCollegeName,
+    watchedRollNumber,
     watchedProgramId,
     isOtherProgram,
     watchedCustomProgramName,
@@ -1365,8 +1368,7 @@ export default function InternshipPage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                          University Roll Number{' '}
-                          <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
+                          University Roll Number
                         </FormLabel>
                         <FormControl>
                           <input
