@@ -15,7 +15,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import MobileOtpAuth from '../components/MobileOtpAuth';
-import { initiatePathwayPayment } from '../utils/pathwayPayment';
+import { initiatePathwayPayment, reconcilePendingPayment } from '../utils/pathwayPayment';
 import { getLmsUrl, openLmsWithSso } from '../utils/sso';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
 import {
@@ -545,6 +545,34 @@ export default function InternshipPage() {
     setSessionExpiredMsg('');
     toast.success('Phone verified.');
   };
+
+  useEffect(() => {
+    if (!authed || existingEnrollment) return;
+    let active = true;
+    const tryReconcile = async () => {
+      const res = await reconcilePendingPayment();
+      if (active && res.settled) {
+        toast.success('Payment confirmed! Your seat is unlocked.');
+        refetchMyReg();
+      }
+    };
+    void tryReconcile();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void tryReconcile();
+      }
+    };
+    const onFocus = () => {
+      void tryReconcile();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [authed, existingEnrollment, refetchMyReg]);
 
   const onSubmit = async (values: InternshipFormValues) => {
     try {
