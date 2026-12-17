@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { CheckCircle2, AlertCircle, Loader2, Star } from 'lucide-react';
 import { API_ENDPOINTS } from '../../config/api';
 import StudentSurveyPage from '../survey/StudentSurveyPage';
+import { BoardingPassForm } from './boarding-pass/BoardingPassForm';
 
 interface FormQuestion {
   id: string;
@@ -79,6 +80,24 @@ export default function DynamicFormPage() {
   // Keep the bespoke Himachal NEP Student Skills Survey experience intact
   if (slug === 'student-skills-survey' || form.metadata?.formType === 'LEGACY_SURVEY') {
     return <StudentSurveyPage />;
+  }
+
+  if (form.isActive === false) {
+    return (
+      <div className="min-h-screen bg-zinc-50 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white border border-zinc-200 rounded-2xl p-6 text-center space-y-3 shadow-xs">
+          <AlertCircle className="w-10 h-10 text-zinc-400 mx-auto" />
+          <h1 className="text-lg font-bold text-zinc-900">Form Unavailable</h1>
+          <p className="text-sm text-zinc-600">
+            This form is no longer accepting responses.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (form.metadata?.displayStyle === 'BOARDING_PASS') {
+    return <BoardingPassForm form={form} />;
   }
 
   const questions: FormQuestion[] = Array.isArray(form.schema?.questions)
