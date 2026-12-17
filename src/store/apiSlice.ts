@@ -314,7 +314,7 @@ export const apiSlice = createApi({
         selectedPathwayId?: string | null;
         customProjectTitle?: string | null;
       };
-    }, void>({
+    }, string | void>({
       query: () => '/api/internship/my-registration',
       providesTags: ['InternshipRegistration'],
     }),
