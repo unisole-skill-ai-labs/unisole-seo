@@ -937,7 +937,9 @@ export default function InternshipPage() {
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-                  You&apos;re enrolled
+                  {existingEnrollment.source === 'ADMIN_MANUAL'
+                    ? "You're enrolled by Admin"
+                    : "You're enrolled"}
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   Your seat is confirmed for the 120-hour internship program.

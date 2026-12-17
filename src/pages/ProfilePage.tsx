@@ -5,8 +5,9 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { logout, isAuthenticated, getToken } from '../utils/auth';
 import { openLmsWithSso } from '../utils/sso';
-import { useGetMeQuery, useGetOrdersQuery } from '../store/apiSlice';
-import { User, Phone, Mail, Shield, LogOut, ArrowRight, BookOpen, Clock, CheckCircle2, ChevronRight, GraduationCap } from 'lucide-react';
+import { useGetMeQuery, useGetOrdersQuery, useGetMyDuesQuery } from '../store/apiSlice';
+import { initiatePayDueOrder } from '../utils/pathwayPayment';
+import { User, Phone, Mail, Shield, LogOut, ArrowRight, BookOpen, Clock, CheckCircle2, ChevronRight, GraduationCap, AlertCircle } from 'lucide-react';
 
 function formatDate(iso: string) {
   if (!iso) return '—';
@@ -26,8 +27,11 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [ssoLoadingId, setSsoLoadingId] = useState<string | number | null>(null);
   const [toastMessage, setToastMessage] = useState<{ message: string; type: 'error' | 'info'; fallbackLink?: string } | null>(null);
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
   const { data: meData, refetch: refetchMe } = useGetMeQuery(undefined, { skip: !isAuth });
   const { data: ordersData, refetch: refetchOrders } = useGetOrdersQuery(undefined, { skip: !isAuth });
+  const { data: duesData, refetch: refetchDues } = useGetMyDuesQuery(undefined, { skip: !isAuth });
+  const dues = duesData?.dues ?? [];
 
   // Authentication Protection
   useEffect(() => {
@@ -36,8 +40,9 @@ export default function ProfilePage() {
     } else {
       refetchMe();
       refetchOrders();
+      refetchDues();
     }
-  }, [navigate, refetchMe, refetchOrders]);
+  }, [navigate, refetchMe, refetchOrders, refetchDues]);
 
   useEffect(() => {
     if (meData) {
@@ -134,6 +139,70 @@ export default function ProfilePage() {
             </button>
           </div>
         </div>
+
+        {/* Fees Due Section */}
+        {dues.length > 0 && (
+          <div className="minimal-card p-6 sm:p-8 space-y-4 border-amber-200 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/20">
+            <div className="flex items-center justify-between border-b border-amber-200/70 dark:border-amber-900/40 pb-3">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <h2 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">Fees Due</h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">Complete your pending fee payment below.</p>
+                </div>
+              </div>
+            </div>
+            <ul className="space-y-3">
+              {dues.map((due) => (
+                <li
+                  key={due.orderId}
+                  className="p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-amber-200/80 dark:border-amber-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="text-sm font-extrabold text-zinc-900 dark:text-white">
+                      {due.itemTitle || due.orderNumber || 'Internship Program Fee'}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                      {due.dueDate && (
+                        <span>Due Date: <strong className="text-amber-700 dark:text-amber-300">{formatDate(due.dueDate)}</strong></span>
+                      )}
+                      {due.orderNumber && <span>Order: {due.orderNumber}</span>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                    <span className="text-sm font-black font-mono text-zinc-900 dark:text-white">
+                      ₹{Math.round(due.totalPaise / 100).toLocaleString('en-IN')}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={payingOrderId === due.orderId}
+                      onClick={async () => {
+                        setPayingOrderId(due.orderId);
+                        setToastMessage(null);
+                        await initiatePayDueOrder({
+                          orderId: due.orderId,
+                          title: due.itemTitle || 'Internship Program Fee',
+                          onSuccess: async () => {
+                            setPayingOrderId(null);
+                            await Promise.all([refetchDues(), refetchOrders()]);
+                          },
+                          onError: (errMsg) => {
+                            setPayingOrderId(null);
+                            setToastMessage({ message: errMsg, type: 'error' });
+                          },
+                          onDismiss: () => setPayingOrderId(null),
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
+                    >
+                      {payingOrderId === due.orderId ? 'Opening...' : 'Pay Now'}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Orders & Pathways Section */}
         <div className="minimal-card p-6 sm:p-8 space-y-5">

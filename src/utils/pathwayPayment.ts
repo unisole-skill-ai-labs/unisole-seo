@@ -199,3 +199,97 @@ export async function initiatePathwayPayment({
     onError(err.message || 'Failed to initialize payment gateway');
   }
 }
+
+export async function initiatePayDueOrder({
+  orderId,
+  title,
+  onSuccess,
+  onError,
+  onDismiss,
+}: {
+  orderId: string;
+  title: string;
+  onSuccess: (result: any) => void;
+  onError: (error: string) => void;
+  onDismiss?: () => void;
+}): Promise<void> {
+  try {
+    const isLoaded = await loadRazorpayScript();
+    if (!isLoaded) {
+      throw new Error('Failed to load secure Razorpay gateway. Please check your network connection.');
+    }
+
+    const token = getToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/pay-due`, {
+      method: 'POST',
+      headers,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.checkout) {
+      throw new Error(data.error || data.message || 'Could not initialize fee payment');
+    }
+
+    const checkout = data.checkout;
+    const options = {
+      key: checkout.keyId || RAZORPAY_KEY_ID,
+      amount: checkout.amountPaise,
+      currency: checkout.currency || 'INR',
+      name: 'Unisole',
+      description: `Fee Payment: ${title}`,
+      order_id: checkout.razorpayOrderId,
+      prefill: {
+        name: checkout.customerName || 'Student',
+        contact: checkout.customerPhone || '',
+        email: checkout.customerEmail || undefined,
+      },
+      theme: {
+        color: '#4f46e5',
+      },
+      handler: async function (response: any) {
+        try {
+          if (!response.razorpay_payment_id) {
+            throw new Error('Payment was not completed by provider');
+          }
+          const verifyRes = await fetch(`${API_BASE_URL}/api/payments/verify`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              providerOrderId: response.razorpay_order_id || checkout.razorpayOrderId,
+              providerPaymentId: response.razorpay_payment_id,
+              providerSignature: response.razorpay_signature,
+              orderId: checkout.orderId,
+              phone: checkout.customerPhone,
+            }),
+          });
+          const verifyData = await verifyRes.json();
+          if (!verifyRes.ok || !verifyData.success) {
+            throw new Error(verifyData.message || 'Payment signature verification failed');
+          }
+          onSuccess(verifyData);
+        } catch (verifyErr: any) {
+          onError(verifyErr.message || 'Verification failed. If amount was deducted, our team will confirm within 1 hour.');
+        }
+      },
+      modal: {
+        ondismiss: function () {
+          if (onDismiss) onDismiss();
+        },
+      },
+    };
+
+    const rzp = new window.Razorpay(options);
+    rzp.on('payment.failed', function (resp: any) {
+      onError(resp.error?.description || 'Payment was declined or cancelled');
+    });
+    rzp.open();
+  } catch (err: any) {
+    onError(err.message || 'Failed to initialize payment gateway');
+  }
+}

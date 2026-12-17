@@ -291,11 +291,15 @@ export const apiSlice = createApi({
       enrollment: {
         enrollmentId: string;
         pathwayId: string;
+        source?: string;
         orderId: string | null;
         paymentId: string | null;
         enrolledAt: string | null;
         orderNumber: string | null;
         totalPaise: number | null;
+        orderStatus?: string | null;
+        isPayLater?: boolean;
+        dueDate?: string | null;
       } | null;
       prefill: {
         name: string;
@@ -334,6 +338,25 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['InternshipRegistration', 'User'],
     }),
+    getMyDues: builder.query<
+      {
+        dues: Array<{
+          orderId: string;
+          orderNumber: string | null;
+          totalPaise: number;
+          currency: string;
+          dueDate: string | null;
+          createdAt: string;
+          itemType: string | null;
+          itemId: string | null;
+          itemTitle: string | null;
+        }>;
+      },
+      void
+    >({
+      query: () => '/api/orders/dues',
+      providesTags: ['Order', 'InternshipRegistration'],
+    }),
   }),
 });
 
@@ -354,6 +377,7 @@ export const {
   useGetInternshipOptionsQuery,
   useGetMyInternshipRegistrationQuery,
   useRegisterInternshipMutation,
+  useGetMyDuesQuery,
   useRegisterNainMutation,
   useGetMyNainRegistrationQuery,
   useRegisterWorkshopMutation,
