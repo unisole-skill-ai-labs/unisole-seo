@@ -34,6 +34,7 @@ const WorkshopLoginPage = lazy(() => import('./pages/workshop/WorkshopLoginPage'
 const WorkshopSuccessPage = lazy(() => import('./pages/workshop/WorkshopSuccessPage'));
 const WorkshopJevPage = lazy(() => import('./pages/workshop/WorkshopJevPage'));
 const StudentSurveyPage = lazy(() => import('./pages/survey/StudentSurveyPage'));
+const DynamicFormPage = lazy(() => import('./pages/forms/DynamicFormPage'));
 const VerifyCertificatePage = lazy(() => import('./pages/VerifyCertificatePage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
@@ -66,9 +67,11 @@ export default function App() {
       <main>
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            {/* Student Survey & Skills Diagnostic Routes */}
+            {/* In-House Dynamic Forms & Legacy Survey Redirects */}
+            <Route path="/forms/:slug" element={<DynamicFormPage />} />
+            <Route path="/f/:slug" element={<DynamicFormPage />} />
             <Route path="/survey" element={<StudentSurveyPage />} />
-            <Route path="/survey/:slug" element={<StudentSurveyPage />} />
+            <Route path="/survey/:slug" element={<DynamicFormPage />} />
             <Route path="/skills-survey" element={<Navigate to="/survey" replace />} />
             <Route path="/student-skills-survey" element={<Navigate to="/survey" replace />} />
 
