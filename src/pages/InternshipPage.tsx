@@ -189,6 +189,23 @@ export default function InternshipPage() {
       setIsEditing(false);
       setAwaitingPostAuthSync(nextAuthed);
       setAuthed(nextAuthed);
+      if (!nextAuthed) {
+        setCollegeSearch('');
+        setTopicSearch('');
+        form.reset({
+          studentName: '',
+          collegeId: '',
+          customCollegeName: '',
+          programId: '',
+          customProgramName: '',
+          streamId: '',
+          customStreamName: '',
+          yearOfStudy: '',
+          universityRollNumber: '',
+          selectedPathwayId: '',
+          customProjectTitle: '',
+        });
+      }
     };
     window.addEventListener('authChange', syncAuth);
     window.addEventListener('storage', syncAuth);
@@ -196,7 +213,9 @@ export default function InternshipPage() {
       window.removeEventListener('authChange', syncAuth);
       window.removeEventListener('storage', syncAuth);
     };
-  }, [dispatch]);
+  }, [dispatch, form]);
+
+  const currentSessionPhone = (getUserPhone() || '').replace(/\D/g, '').slice(-10);
 
   const {
     data: optionsData,
@@ -210,11 +229,10 @@ export default function InternshipPage() {
     isLoading: myRegLoading,
     isFetching: myRegFetching,
     refetch: refetchMyReg,
-  } = useGetMyInternshipRegistrationQuery(undefined, {
+  } = useGetMyInternshipRegistrationQuery(currentSessionPhone || undefined, {
     skip: !authed,
   });
 
-  const currentSessionPhone = (getUserPhone() || '').replace(/\D/g, '').slice(-10);
   const cachedRegPhone = (myRegData?.prefill?.phone || '').replace(/\D/g, '').slice(-10);
   const isStaleUserCache = Boolean(
     authed &&
@@ -264,7 +282,7 @@ export default function InternshipPage() {
 
   // Hydrate form once from registration or prefill without clobbering user edits across 401 re-auth
   useEffect(() => {
-    if (!authed || !myRegData || hasHydratedRef.current) return;
+    if (!authed || !myRegData || isStaleUserCache || awaitingPostAuthSync || hasHydratedRef.current) return;
 
     const reg = myRegData.registration;
     const pre = myRegData.prefill;
@@ -520,14 +538,12 @@ export default function InternshipPage() {
   };
 
   const handleAuthSuccess = () => {
+    dispatch(apiSlice.util.resetApiState());
     hasHydratedRef.current = false;
     setAwaitingPostAuthSync(true);
     setAuthed(true);
     setSessionExpiredMsg('');
     toast.success('Phone verified.');
-    if (authed) {
-      refetchMyReg();
-    }
   };
 
   const onSubmit = async (values: InternshipFormValues) => {
