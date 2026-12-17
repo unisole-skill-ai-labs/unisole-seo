@@ -15,7 +15,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import MobileOtpAuth from '../components/MobileOtpAuth';
-import { initiatePathwayPayment } from '../utils/pathwayPayment';
+import { initiatePathwayPayment, reconcilePendingPayment } from '../utils/pathwayPayment';
 import { getLmsUrl, openLmsWithSso } from '../utils/sso';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
 import {
@@ -189,6 +189,23 @@ export default function InternshipPage() {
       setIsEditing(false);
       setAwaitingPostAuthSync(nextAuthed);
       setAuthed(nextAuthed);
+      if (!nextAuthed) {
+        setCollegeSearch('');
+        setTopicSearch('');
+        form.reset({
+          studentName: '',
+          collegeId: '',
+          customCollegeName: '',
+          programId: '',
+          customProgramName: '',
+          streamId: '',
+          customStreamName: '',
+          yearOfStudy: '',
+          universityRollNumber: '',
+          selectedPathwayId: '',
+          customProjectTitle: '',
+        });
+      }
     };
     window.addEventListener('authChange', syncAuth);
     window.addEventListener('storage', syncAuth);
@@ -196,7 +213,9 @@ export default function InternshipPage() {
       window.removeEventListener('authChange', syncAuth);
       window.removeEventListener('storage', syncAuth);
     };
-  }, [dispatch]);
+  }, [dispatch, form]);
+
+  const currentSessionPhone = (getUserPhone() || '').replace(/\D/g, '').slice(-10);
 
   const {
     data: optionsData,
@@ -210,11 +229,10 @@ export default function InternshipPage() {
     isLoading: myRegLoading,
     isFetching: myRegFetching,
     refetch: refetchMyReg,
-  } = useGetMyInternshipRegistrationQuery(undefined, {
+  } = useGetMyInternshipRegistrationQuery(currentSessionPhone || undefined, {
     skip: !authed,
   });
 
-  const currentSessionPhone = (getUserPhone() || '').replace(/\D/g, '').slice(-10);
   const cachedRegPhone = (myRegData?.prefill?.phone || '').replace(/\D/g, '').slice(-10);
   const isStaleUserCache = Boolean(
     authed &&
@@ -264,7 +282,7 @@ export default function InternshipPage() {
 
   // Hydrate form once from registration or prefill without clobbering user edits across 401 re-auth
   useEffect(() => {
-    if (!authed || !myRegData || hasHydratedRef.current) return;
+    if (!authed || !myRegData || isStaleUserCache || awaitingPostAuthSync || hasHydratedRef.current) return;
 
     const reg = myRegData.registration;
     const pre = myRegData.prefill;
@@ -520,15 +538,41 @@ export default function InternshipPage() {
   };
 
   const handleAuthSuccess = () => {
+    dispatch(apiSlice.util.resetApiState());
     hasHydratedRef.current = false;
     setAwaitingPostAuthSync(true);
     setAuthed(true);
     setSessionExpiredMsg('');
     toast.success('Phone verified.');
-    if (authed) {
-      refetchMyReg();
-    }
   };
+
+  useEffect(() => {
+    if (!authed || existingEnrollment) return;
+    let active = true;
+    const tryReconcile = async () => {
+      const res = await reconcilePendingPayment();
+      if (active && res.settled) {
+        toast.success('Payment confirmed! Your seat is unlocked.');
+        refetchMyReg();
+      }
+    };
+    void tryReconcile();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void tryReconcile();
+      }
+    };
+    const onFocus = () => {
+      void tryReconcile();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [authed, existingEnrollment, refetchMyReg]);
 
   const onSubmit = async (values: InternshipFormValues) => {
     try {
@@ -937,7 +981,9 @@ export default function InternshipPage() {
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-                  You&apos;re enrolled
+                  {existingEnrollment.source === 'ADMIN_MANUAL'
+                    ? "You're enrolled by Admin"
+                    : "You're enrolled"}
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   Your seat is confirmed for the 120-hour internship program.
