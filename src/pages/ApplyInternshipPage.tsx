@@ -30,7 +30,7 @@ const GMAIL_WEB_URL = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURI
 )}&su=${encodeURIComponent(EMAIL_SUBJECT)}&body=${encodeURIComponent(EMAIL_BODY)}`;
 
 export default function ApplyInternshipPage() {
-  const [copied, setCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState<'to' | 'subject' | 'body' | null>(null);
 
   useEffect(() => {
     document.title = 'Apply for 6-Week NEP-2020 Internship | Unisole';
@@ -41,16 +41,14 @@ export default function ApplyInternshipPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const handleCopy = async () => {
+  const copyField = async (field: 'to' | 'subject' | 'body', value: string, label: string) => {
     try {
-      await navigator.clipboard.writeText(
-        `To: ${RECIPIENT_EMAIL}\nSubject: ${EMAIL_SUBJECT}\n\n${EMAIL_BODY}`
-      );
-      setCopied(true);
-      toast.success('Email draft copied to clipboard.');
-      window.setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      toast.success(`${label} copied to clipboard.`);
+      window.setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 2500);
     } catch {
-      toast.error('Could not copy automatically. Please copy the text below.');
+      toast.error(`Could not copy automatically. Please copy the ${label.toLowerCase()} manually.`);
     }
   };
 
@@ -110,30 +108,55 @@ export default function ApplyInternshipPage() {
             </a>
           </div>
 
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-4 space-y-2.5">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                Email Preview
+                Email Preview — copy each field separately if needed
               </span>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-              >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Copied' : 'Copy Email Text'}</span>
-              </button>
             </div>
-            <div className="text-xs text-zinc-700 dark:text-zinc-300 space-y-1.5">
-              <p>
-                <strong>To:</strong> {RECIPIENT_EMAIL}
-              </p>
-              <p>
-                <strong>Subject:</strong> {EMAIL_SUBJECT}
-              </p>
-              <pre className="whitespace-pre-wrap font-sans pt-2 border-t border-zinc-200/80 dark:border-zinc-800 leading-relaxed">
-                {EMAIL_BODY}
-              </pre>
+            <div className="text-xs text-zinc-700 dark:text-zinc-300 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate">
+                  <strong>To:</strong> {RECIPIENT_EMAIL}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => copyField('to', RECIPIENT_EMAIL, 'Email address')}
+                  className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                >
+                  {copiedField === 'to' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedField === 'to' ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0">
+                  <strong>Subject:</strong> {EMAIL_SUBJECT}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => copyField('subject', EMAIL_SUBJECT, 'Subject')}
+                  className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                >
+                  {copiedField === 'subject' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedField === 'subject' ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+              <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <strong>Email Body</strong>
+                  <button
+                    type="button"
+                    onClick={() => copyField('body', EMAIL_BODY, 'Email body')}
+                    className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  >
+                    {copiedField === 'body' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedField === 'body' ? 'Copied' : 'Copy Body'}</span>
+                  </button>
+                </div>
+                <pre className="whitespace-pre-wrap font-sans leading-relaxed">
+                  {EMAIL_BODY}
+                </pre>
+              </div>
             </div>
           </div>
         </div>
