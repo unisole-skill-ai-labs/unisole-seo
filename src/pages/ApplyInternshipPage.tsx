@@ -47,13 +47,13 @@ export default function ApplyInternshipPage() {
 
   useEffect(() => {
     document.title = 'Apply for 6-Week NEP-2020 Internship | Unisole';
-    // Only auto-open Gmail Web on desktop; mobile browsers & WhatsApp WebView block JS redirects
-    if (isMobile) return;
+    // Try opening native Gmail app on Android, default mail app on iOS, Gmail Web on desktop.
+    // If WhatsApp's in-app browser blocks auto-redirect, the primary button & separate Copy buttons remain.
     const timer = window.setTimeout(() => {
-      window.location.href = GMAIL_WEB_URL;
+      window.location.href = isMobile ? primaryAppUrl : GMAIL_WEB_URL;
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [isMobile]);
+  }, [isMobile, primaryAppUrl]);
 
   const copyField = async (field: 'to' | 'subject' | 'body', value: string, label: string) => {
     try {
