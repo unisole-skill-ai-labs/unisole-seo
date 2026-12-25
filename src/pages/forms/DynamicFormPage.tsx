@@ -126,16 +126,23 @@ export default function DynamicFormPage() {
     setSubmitError('');
 
     for (const q of questions) {
-      if (!q.required || q.type === 'section') continue;
+      if (q.type === 'section') continue;
       const val = answers[q.id];
       const empty =
         val === undefined ||
         val === null ||
         (typeof val === 'string' && !val.trim()) ||
         (Array.isArray(val) && val.length === 0);
-      if (empty) {
+      if (q.required && empty) {
         setSubmitError(`Please answer "${q.title || q.label || q.id}".`);
         return;
+      }
+      if (q.type === 'phone' && typeof val === 'string' && val.trim()) {
+        const digits = val.replace(/\D/g, '');
+        if (!/^\d{10}$/.test(digits)) {
+          setSubmitError(`Please enter a valid 10-digit number for "${q.title || q.label || q.id}".`);
+          return;
+        }
       }
     }
 
@@ -286,10 +293,16 @@ export default function DynamicFormPage() {
                 {qType === 'phone' && (
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="[0-9]{10}"
                     required={q.required}
                     placeholder={q.placeholder || '10-digit WhatsApp / mobile number'}
                     value={value || ''}
-                    onChange={(e) => updateAnswer(q.id, e.target.value)}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                      updateAnswer(q.id, digits);
+                    }}
                     className="w-full border-b border-slate-300 focus:border-[#5746e3] outline-none text-sm py-2 bg-transparent font-mono text-slate-900 transition-colors"
                   />
                 )}
