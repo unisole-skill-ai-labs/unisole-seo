@@ -267,7 +267,33 @@ export default function InternshipPage() {
 
   const colleges = optionsData?.colleges ?? [];
   const programs = optionsData?.programs ?? [];
-  const internshipCourses = optionsData?.internshipCourses ?? [];
+  const rawInternshipCourses = optionsData?.internshipCourses ?? [];
+  const collegePricingOverrides = optionsData?.collegePricingOverrides ?? [];
+  const watchedCollegeIdForPricing = form.watch('collegeId');
+  const internshipCourses = useMemo(() => {
+    if (!watchedCollegeIdForPricing || !collegePricingOverrides.length) {
+      return rawInternshipCourses;
+    }
+    const matchingRules = collegePricingOverrides.filter(
+      (r) => r.collegeId === watchedCollegeIdForPricing
+    );
+    if (!matchingRules.length) return rawInternshipCourses;
+    const globalRule = matchingRules.find((r) => !r.itemId) || null;
+    return rawInternshipCourses.map((course) => {
+      const specificRule = matchingRules.find((r) => r.itemId === course.pathwayId) || null;
+      const rule = specificRule || globalRule;
+      if (!rule) return course;
+      return {
+        ...course,
+        pricePaise: rule.pricePaise,
+        basePaise: rule.basePaise,
+        gstPaise: rule.gstPaise,
+        gstRate: rule.gstRate,
+        collegeOverrideLabel: rule.label || 'College Partner Rate',
+        originalPricePaise: course.pricePaise,
+      };
+    });
+  }, [rawInternshipCourses, collegePricingOverrides, watchedCollegeIdForPricing]);
   const yearOptions = (
     optionsData?.yearOptions ?? [
       { value: 1, label: '1st Year' },
