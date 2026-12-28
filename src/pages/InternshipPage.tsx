@@ -60,7 +60,7 @@ import {
   useRegisterInternshipMutation,
 } from '../store/apiSlice';
 import { logout as logoutAction } from '../store/authSlice';
-import { getUserPhone, isAuthenticated, logout } from '../utils/auth';
+import { getUser, getUserPhone, isAuthenticated, logout } from '../utils/auth';
 import { cn } from '../lib/utils';
 
 const internshipFormSchema = z
@@ -555,9 +555,13 @@ export default function InternshipPage() {
   }, []);
 
   useEffect(() => {
-    if (!myRegData?.prefill?.phone) return;
-    identifyUser(myRegData.prefill.phone, {
-      $name: myRegData.prefill.name,
+    const authUser = getUser();
+    const distinctId = authUser?.id || myRegData?.prefill?.phone;
+    if (!distinctId) return;
+    identifyUser(distinctId, {
+      $name: myRegData?.prefill?.name || authUser?.name,
+      $email: authUser?.email,
+      $phone: myRegData?.prefill?.phone || authUser?.phone,
       college: existingReg?.collegeName,
       program: existingReg?.programName,
       stream: existingReg?.streamName,
