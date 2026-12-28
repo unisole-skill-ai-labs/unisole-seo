@@ -899,7 +899,7 @@ export default function InternshipPage() {
                     <dt className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--int-text)] tabular-nums">
                       {heroPriceDisplay}
                     </dt>
-                    <dd className="text-xs text-[var(--int-muted)] mt-0.5">incl. 18% GST</dd>
+                    <dd className="text-xs text-[var(--int-muted)] mt-0.5">All-inclusive</dd>
                   </div>
                   <div className="pl-4 border-l border-zinc-200/80 dark:border-zinc-800 sm:border-l-0">
                     <dt className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--int-text)]">
@@ -1204,15 +1204,11 @@ export default function InternshipPage() {
                 )}
               </dl>
 
-              {/* Price Breakdown */}
+              {/* Price Summary */}
               <div className="space-y-2 text-sm tabular-nums">
                 <div className="flex items-center justify-between text-muted-foreground">
-                  <span>Base fee</span>
-                  <span>{formatRupees(basePaise)}</span>
-                </div>
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span>GST (18%)</span>
-                  <span>{formatRupees(gstPaise)}</span>
+                  <span>Program fee (all-inclusive)</span>
+                  <span>{formatRupees(totalPaise)}</span>
                 </div>
                 <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between font-semibold text-base text-zinc-900 dark:text-zinc-50">
                   <span>Total</span>
@@ -1608,7 +1604,7 @@ export default function InternshipPage() {
                                 Internship Topic
                               </FormLabel>
                               <span className="text-xs text-muted-foreground tabular-nums">
-                                {heroPriceDisplay} incl. GST
+                                {heroPriceDisplay} all-inclusive
                               </span>
                             </div>
                             <Popover open={topicOpen} onOpenChange={setTopicOpen}>
@@ -1834,7 +1830,7 @@ export default function InternshipPage() {
       <footer className="bg-white dark:bg-zinc-950 border-t border-zinc-200/70 dark:border-zinc-800/70 py-6 px-4">
         <div className="max-w-[1120px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--int-muted)]">
           <span>Unisole Skill AI Labs</span>
-          <span>120-Hour Internship Program · {heroPriceDisplay} incl. 18% GST</span>
+          <span>120-Hour Internship Program · {heroPriceDisplay} all-inclusive</span>
         </div>
       </footer>
     </div>

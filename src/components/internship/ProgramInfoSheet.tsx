@@ -210,11 +210,11 @@ export default function ProgramInfoSheet({
                     {totalDisplay}
                   </span>
                   <span className="text-xs text-[var(--int-muted)]">
-                    per student, incl. 18% GST
+                    per student, all-inclusive
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-[var(--int-muted)] tabular-nums">
-                  {baseDisplay} base + {gstDisplay} GST (18%)
+                <p className="mt-1 text-xs text-[var(--int-muted)]">
+                  Flat program fee · no hidden charges
                 </p>
               </div>
 
