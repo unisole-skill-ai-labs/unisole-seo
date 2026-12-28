@@ -30,6 +30,7 @@
     "input-otp": "^1.5.0",
     "jwt-decode": "^4.0.0",
     "lucide-react": "^1.34.0",
+    "mixpanel-browser": "^2.88.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

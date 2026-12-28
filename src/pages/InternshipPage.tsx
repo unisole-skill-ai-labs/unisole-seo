@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
+import { identifyUser, trackEvent } from '../lib/analytics';
 import {
   AlertCircle,
   Check,
@@ -520,6 +521,20 @@ export default function InternshipPage() {
 
   const existingReg = myRegData?.registration;
   const existingEnrollment = myRegData?.enrollment;
+
+  useEffect(() => {
+    trackEvent('internship_page_viewed');
+  }, []);
+
+  useEffect(() => {
+    if (!myRegData?.prefill?.phone) return;
+    identifyUser(myRegData.prefill.phone, {
+      $name: myRegData.prefill.name,
+      college: existingReg?.collegeName,
+      program: existingReg?.programName,
+      stream: existingReg?.streamName,
+    });
+  }, [myRegData?.prefill?.phone, myRegData?.prefill?.name, existingReg?.collegeName, existingReg?.programName, existingReg?.streamName]);
   const activeStep = !authed ? 1 : existingReg && !isEditing ? 3 : 2;
   const rawSignedInPhone = myRegData?.prefill?.phone || getUserPhone() || '';
   const signedInPhone = rawSignedInPhone.replace(/^\+?91/, '');
@@ -628,6 +643,13 @@ export default function InternshipPage() {
       setIsEditing(false);
       hasHydratedRef.current = false;
       await refetchMyReg();
+      trackEvent('internship_registration_saved', {
+        programId: resolvedProgramId,
+        streamId: resolvedStreamId,
+        collegeId: values.collegeId,
+        yearOfStudy: Number(values.yearOfStudy),
+        pathwayId: values.selectedPathwayId,
+      });
       toast.success('Details saved. Review your selection to complete payment.');
     } catch (err: unknown) {
       const apiErr = err as { status?: number; data?: { error?: string; message?: string } };
@@ -666,11 +688,18 @@ export default function InternshipPage() {
       existingReg.selectedPathwayTitle || course?.title || '120-Hour Internship Program';
 
     setIsPaying(true);
+    const priceRupees = Math.round((course?.pricePaise || 98800) / 100);
+    trackEvent('payment_initiated', {
+      pathwayId: existingReg.selectedPathwayId,
+      pathwayTitle,
+      amountRupees: priceRupees,
+      collegeName: existingReg.collegeName,
+    });
     await initiatePathwayPayment({
       pathway: {
         id: existingReg.selectedPathwayId,
         title: pathwayTitle,
-        price: Math.round((course?.pricePaise || 98800) / 100),
+        price: priceRupees,
         duration: course?.duration || '120 Hours (8–10 Weeks)',
       },
       student: {
@@ -682,21 +711,39 @@ export default function InternshipPage() {
       },
       onSuccess: async () => {
         setIsPaying(false);
+        trackEvent('payment_succeeded', {
+          pathwayId: existingReg.selectedPathwayId,
+          pathwayTitle,
+          amountRupees: priceRupees,
+          collegeName: existingReg.collegeName,
+        });
         toast.success('Program fee paid & enrollment confirmed!');
         await refetchMyReg();
       },
       onError: (errMsg) => {
         setIsPaying(false);
+        trackEvent('payment_failed', {
+          pathwayId: existingReg.selectedPathwayId,
+          pathwayTitle,
+          reason: errMsg || 'unknown',
+        });
         toast.error(errMsg || 'Payment failed. Please try again.');
       },
       onDismiss: () => {
         setIsPaying(false);
+        trackEvent('payment_dismissed', {
+          pathwayId: existingReg.selectedPathwayId,
+          pathwayTitle,
+        });
       },
     });
   };
 
   const handleOpenPortal = async () => {
     setIsRedirectingLms(true);
+    trackEvent('open_lms_portal_clicked', {
+      pathwayId: existingReg?.selectedPathwayId || null,
+    });
     try {
       const res = await openLmsWithSso('/dashboard');
       if (!res.success) {
