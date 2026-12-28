@@ -416,6 +416,18 @@ export default function InternshipPage() {
   }, [programs, watchedProgramId, INTERNSHIP_COURSE_OPTIONS]);
 
   const programStreams = useMemo(() => {
+    if (watchedProgramId === 'opt_ba') {
+      const raw = selectedProgram?.streams ?? [];
+      const allowedBa = ['str_ba_general', 'str_ba_phys_ed', 'str_ba_music'];
+      const filtered = raw.filter((s) => allowedBa.includes(s.id));
+      return filtered.length > 0
+        ? filtered
+        : [
+            { id: 'str_ba_general', name: 'General / Arts & Humanities', sortOrder: 1 },
+            { id: 'str_ba_phys_ed', name: 'Physical Education', sortOrder: 2 },
+            { id: 'str_ba_music', name: 'Music', sortOrder: 3 },
+          ];
+    }
     if (watchedProgramId !== 'opt_bsc_pcm') return [];
     const raw = selectedProgram?.streams ?? [];
     const filtered = raw.filter((s) => ALLOWED_BSC_PCM_STREAM_IDS.includes(s.id));
@@ -463,21 +475,32 @@ export default function InternshipPage() {
 
   const eligibleInternshipCourses = useMemo(() => {
     if (!internshipCourses.length || !watchedProgramId) return [];
-    const isCommon = (c: any) => c.streamGroup === 'COMMON';
     if (watchedProgramId === 'opt_ba') {
-      return internshipCourses.filter((c) => c.streamGroup === 'ARTS' || isCommon(c));
+      if (!watchedStreamId) return [];
+      if (watchedStreamId === 'str_ba_phys_ed') {
+        return internshipCourses.filter((c) => c.eligibleStreamIds.includes('str_ba_phys_ed'));
+      }
+      if (watchedStreamId === 'str_ba_music') {
+        return internshipCourses.filter((c) => c.eligibleStreamIds.includes('str_ba_music'));
+      }
+      return internshipCourses.filter(
+        (c) =>
+          c.streamGroup === 'ARTS' &&
+          !c.eligibleStreamIds.includes('str_ba_phys_ed') &&
+          !c.eligibleStreamIds.includes('str_ba_music')
+      );
     }
     if (watchedProgramId === 'opt_bcom_bba') {
-      return internshipCourses.filter((c) => c.streamGroup === 'COMMERCE' || isCommon(c));
+      return internshipCourses.filter((c) => c.streamGroup === 'COMMERCE');
     }
     if (watchedProgramId === 'opt_bca') {
-      return internshipCourses.filter((c) => c.streamGroup === 'CS_IT' || isCommon(c));
+      return internshipCourses.filter((c) => c.streamGroup === 'CS_IT');
     }
     if (watchedProgramId === 'opt_bsc_med') {
-      return internshipCourses.filter((c) => c.streamGroup === 'SCIENCE_MED' || isCommon(c));
+      return internshipCourses.filter((c) => c.streamGroup === 'SCIENCE_MED');
     }
     if (watchedProgramId === 'opt_biotech') {
-      return internshipCourses.filter((c) => c.streamGroup === 'BIOTECH' || isCommon(c));
+      return internshipCourses.filter((c) => c.streamGroup === 'BIOTECH');
     }
     if (watchedProgramId === 'opt_bsc_pcm') {
       if (!watchedStreamId) return [];
@@ -490,7 +513,6 @@ export default function InternshipPage() {
           ? 'Chemistry'
           : '';
       return internshipCourses.filter((c) => {
-        if (isCommon(c)) return true;
         if (c.streamGroup !== 'SCIENCE_PCM' && c.streamGroup !== 'SCIENCE') return false;
         if (c.eligibleStreamIds.includes(watchedStreamId)) return true;
         if (subjectName && c.subject === subjectName) return true;
