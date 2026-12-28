@@ -270,12 +270,14 @@ export default function InternshipPage() {
   const rawInternshipCourses = optionsData?.internshipCourses ?? [];
   const collegePricingOverrides = optionsData?.collegePricingOverrides ?? [];
   const watchedCollegeIdForPricing = form.watch('collegeId');
+  const effectiveCollegeIdForPricing =
+    watchedCollegeIdForPricing || myRegData?.registration?.collegeId || '';
   const internshipCourses = useMemo(() => {
-    if (!watchedCollegeIdForPricing || !collegePricingOverrides.length) {
+    if (!effectiveCollegeIdForPricing || !collegePricingOverrides.length) {
       return rawInternshipCourses;
     }
     const matchingRules = collegePricingOverrides.filter(
-      (r) => r.collegeId === watchedCollegeIdForPricing
+      (r) => r.collegeId === effectiveCollegeIdForPricing
     );
     if (!matchingRules.length) return rawInternshipCourses;
     const globalRule = matchingRules.find((r) => !r.itemId) || null;
@@ -293,7 +295,7 @@ export default function InternshipPage() {
         originalPricePaise: course.pricePaise,
       };
     });
-  }, [rawInternshipCourses, collegePricingOverrides, watchedCollegeIdForPricing]);
+  }, [rawInternshipCourses, collegePricingOverrides, effectiveCollegeIdForPricing]);
   const yearOptions = (
     optionsData?.yearOptions ?? [
       { value: 1, label: '1st Year' },
@@ -1048,7 +1050,7 @@ export default function InternshipPage() {
                 <div className="py-3 flex items-baseline justify-between gap-4">
                   <dt className="text-muted-foreground shrink-0">Program fee</dt>
                   <dd className="font-medium text-right text-zinc-900 dark:text-zinc-100 tabular-nums">
-                    ₹988.00
+                    {formatRupees(totalPaise)}
                   </dd>
                 </div>
               </dl>
@@ -1584,7 +1586,7 @@ export default function InternshipPage() {
                                 Internship Topic
                               </FormLabel>
                               <span className="text-xs text-muted-foreground tabular-nums">
-                                ₹988 incl. GST
+                                {heroPriceDisplay} incl. GST
                               </span>
                             </div>
                             <Popover open={topicOpen} onOpenChange={setTopicOpen}>
