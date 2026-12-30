@@ -332,6 +332,7 @@ export const apiSlice = createApi({
       studentName?: string;
       collegeId?: string | null;
       collegeName?: string | null;
+      collegeAccessCode?: string | null;
       programId?: string | null;
       programName?: string | null;
       streamId?: string | null;

@@ -72,6 +72,7 @@ const internshipFormSchema = z
       .max(150, 'Name must be 150 characters or fewer.'),
     collegeId: z.string().min(1, 'Please select your college or choose Other.'),
     customCollegeName: z.string().trim().max(150, 'College name must be 150 characters or fewer.').optional(),
+    collegeAccessCode: z.string().trim().max(64).optional(),
     programId: z.string().min(1, 'Please select your course.'),
     customProgramName: z.string().trim().max(150, 'Course name must be 150 characters or fewer.').optional(),
     streamId: z.string().optional(),
@@ -165,6 +166,7 @@ export default function InternshipPage() {
       studentName: '',
       collegeId: '',
       customCollegeName: '',
+      collegeAccessCode: '',
       programId: '',
       customProgramName: '',
       streamId: '',
@@ -353,6 +355,7 @@ export default function InternshipPage() {
       studentName: isPlaceholderName ? '' : rawPrefillName,
       collegeId: '',
       customCollegeName: '',
+      collegeAccessCode: '',
       programId: '',
       customProgramName: '',
       streamId: '',
@@ -676,6 +679,7 @@ export default function InternshipPage() {
       studentName: '',
       collegeId: '',
       customCollegeName: '',
+      collegeAccessCode: '',
       programId: '',
       customProgramName: '',
       streamId: '',
@@ -739,6 +743,7 @@ export default function InternshipPage() {
         studentName: values.studentName.trim(),
         collegeId: values.collegeId === 'other' ? null : values.collegeId,
         collegeName: values.collegeId === 'other' ? (values.customCollegeName || '').trim() : null,
+        collegeAccessCode: (values.collegeAccessCode || '').trim().toUpperCase() || null,
         programId: resolvedProgramId,
         programName: null,
         streamId: resolvedStreamId,
@@ -1604,6 +1609,36 @@ export default function InternshipPage() {
                                 {...field}
                               />
                             </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+
+                    {(watchedCollegeId === 'clg_1788090533427_4l5ig' ||
+                      (selectedCollege?.name || '').toLowerCase().includes('kotshera') ||
+                      (selectedCollege?.name || '').toLowerCase().includes('chaura maidan') ||
+                      (form.watch('customCollegeName') || '').toLowerCase().includes('kotshera')) && (
+                      <FormField
+                        control={form.control}
+                        name="collegeAccessCode"
+                        render={({ field }) => (
+                          <FormItem className="animate-in fade-in duration-150 motion-reduce:animate-none rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5 space-y-1.5">
+                            <FormLabel className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+                              Kotshera College Access Code *
+                            </FormLabel>
+                            <FormControl>
+                              <input
+                                type="text"
+                                placeholder="Enter access code from your college"
+                                data-testid="kotshera-access-code-input"
+                                className="w-full min-h-[44px] h-11 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm uppercase tracking-wider font-mono text-[var(--int-text)] placeholder:normal-case placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
+                                {...field}
+                              />
+                            </FormControl>
+                            <p className="text-[11px] text-emerald-700 dark:text-emerald-300/80">
+                              Required to verify Kotshera College students for ₹188 college/organization support &amp; subsidized fee.
+                            </p>
                             <FormMessage />
                           </FormItem>
                         )}
