@@ -60,7 +60,7 @@ import {
   useRegisterInternshipMutation,
 } from '../store/apiSlice';
 import { logout as logoutAction } from '../store/authSlice';
-import { getUser, getUserPhone, isAuthenticated, logout } from '../utils/auth';
+import { getToken, getUser, getUserPhone, isAuthenticated, logout } from '../utils/auth';
 import { cn } from '../lib/utils';
 
 const internshipFormSchema = z
@@ -152,6 +152,11 @@ export default function InternshipPage() {
   const [awaitingPostAuthSync, setAwaitingPostAuthSync] = useState<boolean>(false);
 
   const hasHydratedRef = useRef<boolean>(false);
+  const lastAuthSnapshotRef = useRef<{ authed: boolean; phone: string; token: string | null }>({
+    authed: isAuthenticated(),
+    phone: (getUserPhone() || '').replace(/\D/g, '').slice(-10),
+    token: getToken(),
+  });
 
   const form = useForm<InternshipFormValues>({
     resolver: zodResolver(internshipFormSchema),
@@ -183,8 +188,32 @@ export default function InternshipPage() {
   }, []);
 
   useEffect(() => {
-    const syncAuth = () => {
+    const AUTH_STORAGE_KEYS = new Set([
+      'unisole-seo:token',
+      'token',
+      'unisole-seo:user',
+      'user',
+      'userPhone',
+    ]);
+    const syncAuth = (ev?: Event) => {
+      if (ev && 'key' in ev) {
+        const key = (ev as StorageEvent).key;
+        if (key !== null && !AUTH_STORAGE_KEYS.has(key)) {
+          return;
+        }
+      }
       const nextAuthed = isAuthenticated();
+      const nextPhone = (getUserPhone() || '').replace(/\D/g, '').slice(-10);
+      const nextToken = getToken();
+      const prev = lastAuthSnapshotRef.current;
+      if (
+        nextAuthed === prev.authed &&
+        nextPhone === prev.phone &&
+        nextToken === prev.token
+      ) {
+        return;
+      }
+      lastAuthSnapshotRef.current = { authed: nextAuthed, phone: nextPhone, token: nextToken };
       dispatch(apiSlice.util.resetApiState());
       hasHydratedRef.current = false;
       setIsEditing(false);
