@@ -576,9 +576,47 @@ export default function InternshipPage() {
     return internshipCourses.find((c) => c.pathwayId === existingReg.selectedPathwayId) || null;
   }, [internshipCourses, existingReg]);
 
-  const basePaise = selectedReviewCourse?.basePaise ?? 83729;
-  const gstPaise = selectedReviewCourse?.gstPaise ?? 15071;
-  const totalPaise = selectedReviewCourse?.pricePaise ?? 98800;
+  const activeCollegeId = existingReg?.collegeId || watchedCollegeId || '';
+  const activeCollegeName = existingReg?.collegeName || selectedCollege?.name || '';
+  const activeCollegeOverride = useMemo(() => {
+    const overrides = (optionsData as any)?.collegePricingOverrides || [];
+    if (!Array.isArray(overrides) || !activeCollegeId) return null;
+    return (
+      overrides.find(
+        (ov: any) =>
+          ov.collegeId === activeCollegeId &&
+          (!ov.itemId || ov.itemId === existingReg?.selectedPathwayId)
+      ) || null
+    );
+  }, [optionsData, activeCollegeId, existingReg?.selectedPathwayId]);
+
+  const isKotsheraCollege = useMemo(() => {
+    const id = String(activeCollegeId || '').toLowerCase();
+    const name = String(activeCollegeName || '').toLowerCase();
+    return (
+      id === 'clg_1788090533427_4l5ig' ||
+      name.includes('kotshera') ||
+      name.includes('chaura maidan')
+    );
+  }, [activeCollegeId, activeCollegeName]);
+
+  const standardTotalPaise = selectedReviewCourse?.pricePaise ?? 98800;
+  const basePaise = activeCollegeOverride
+    ? activeCollegeOverride.basePaise
+    : isKotsheraCollege
+    ? 67797
+    : selectedReviewCourse?.basePaise ?? 83729;
+  const gstPaise = activeCollegeOverride
+    ? activeCollegeOverride.gstPaise
+    : isKotsheraCollege
+    ? 12203
+    : selectedReviewCourse?.gstPaise ?? 15071;
+  const totalPaise = activeCollegeOverride
+    ? activeCollegeOverride.pricePaise
+    : isKotsheraCollege
+    ? 80000
+    : standardTotalPaise;
+  const subsidyPaise = Math.max(0, standardTotalPaise - totalPaise);
 
   const handleSignOut = () => {
     logout();
@@ -731,12 +769,13 @@ export default function InternshipPage() {
       pathway: {
         id: existingReg.selectedPathwayId,
         title: pathwayTitle,
-        price: priceRupees,
+        price: Math.round(totalPaise / 100),
         duration: course?.duration || '120 Hours (8–10 Weeks)',
       },
       student: {
         name: myRegData?.prefill?.name || 'Student',
         phone: myRegData?.prefill?.phone || '',
+        collegeId: existingReg.collegeId || undefined,
         collegeName: existingReg.collegeName,
         branch: existingReg.streamName || existingReg.programName,
         yearOfStudy: yearLabel(existingReg.yearOfStudy),
@@ -1257,13 +1296,30 @@ export default function InternshipPage() {
 
               {/* Price Summary */}
               <div className="space-y-2 text-sm tabular-nums">
+                {subsidyPaise > 0 && (
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>Standard program fee</span>
+                    <span className="line-through">{formatRupees(standardTotalPaise, 0)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span>Program fee (all-inclusive)</span>
                   <span>{formatRupees(totalPaise)}</span>
                 </div>
+                {subsidyPaise > 0 && (
+                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/60 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300 space-y-0.5">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>College / Organization Support</span>
+                      <span>−{formatRupees(subsidyPaise, 0)}</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-700/90 dark:text-emerald-300/80">
+                      {formatRupees(subsidyPaise, 0)} is borne by your college / organization.
+                    </p>
+                  </div>
+                )}
                 <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between font-semibold text-base text-zinc-900 dark:text-zinc-50">
                   <span>Total</span>
-                  <span>{formatRupees(totalPaise)}</span>
+                  <span>{formatRupees(totalPaise, totalPaise % 100 === 0 ? 0 : 2)}</span>
                 </div>
               </div>
 
