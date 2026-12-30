@@ -629,7 +629,10 @@ export default function InternshipPage() {
     );
   }, [activeCollegeId, activeCollegeName]);
 
-  const standardTotalPaise = selectedReviewCourse?.pricePaise ?? 98800;
+  const standardTotalPaise =
+    isKotsheraCollege || activeCollegeOverride
+      ? Math.max(selectedReviewCourse?.pricePaise ?? 98800, 98800)
+      : selectedReviewCourse?.pricePaise ?? 98800;
   const basePaise = activeCollegeOverride
     ? activeCollegeOverride.basePaise
     : isKotsheraCollege
@@ -1350,6 +1353,13 @@ export default function InternshipPage() {
                   <span>Total</span>
                   <span>{formatRupees(totalPaise, totalPaise % 100 === 0 ? 0 : 2)}</span>
                 </div>
+              </div>
+
+              <div className="rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800 px-3.5 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 flex items-center justify-between gap-2">
+                <span>Payee</span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  You are paying to Unisole Skill AI Labs
+                </span>
               </div>
 
               <button
