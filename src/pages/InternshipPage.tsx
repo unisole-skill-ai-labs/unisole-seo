@@ -629,21 +629,31 @@ export default function InternshipPage() {
     );
   }, [activeCollegeId, activeCollegeName]);
 
+  const isStagingHost =
+    typeof window !== 'undefined' && window.location.hostname.includes('stg');
+  const isKotsheraStagingTest = isStagingHost && isKotsheraCollege;
+
   const standardTotalPaise =
     isKotsheraCollege || activeCollegeOverride
       ? Math.max(selectedReviewCourse?.pricePaise ?? 98800, 98800)
       : selectedReviewCourse?.pricePaise ?? 98800;
-  const basePaise = activeCollegeOverride
+  const basePaise = isKotsheraStagingTest
+    ? 932
+    : activeCollegeOverride
     ? activeCollegeOverride.basePaise
     : isKotsheraCollege
     ? 67797
     : selectedReviewCourse?.basePaise ?? 83729;
-  const gstPaise = activeCollegeOverride
+  const gstPaise = isKotsheraStagingTest
+    ? 168
+    : activeCollegeOverride
     ? activeCollegeOverride.gstPaise
     : isKotsheraCollege
     ? 12203
     : selectedReviewCourse?.gstPaise ?? 15071;
-  const totalPaise = activeCollegeOverride
+  const totalPaise = isKotsheraStagingTest
+    ? 1100
+    : activeCollegeOverride
     ? activeCollegeOverride.pricePaise
     : isKotsheraCollege
     ? 80000
