@@ -249,6 +249,16 @@ export const apiSlice = createApi({
         streams: Array<{ id: string; name: string; sortOrder: number }>;
       }>;
       yearOptions: Array<{ value: number; label: string }>;
+      collegePricingOverrides?: Array<{
+        id: string;
+        collegeId: string;
+        itemId: string | null;
+        pricePaise: number;
+        basePaise: number;
+        gstPaise: number;
+        gstRate: number;
+        label: string | null;
+      }>;
       internshipCourses: Array<{
         pathwayId: string;
         slug: string;
@@ -322,6 +332,7 @@ export const apiSlice = createApi({
       studentName?: string;
       collegeId?: string | null;
       collegeName?: string | null;
+      collegeAccessCode?: string | null;
       programId?: string | null;
       programName?: string | null;
       streamId?: string | null;

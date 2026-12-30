@@ -26,6 +26,7 @@ export interface StudentEnrollData {
   name: string;
   phone: string;
   email?: string;
+  collegeId?: string;
   collegeName?: string;
   branch?: string;
   yearOfStudy?: string;
@@ -130,6 +131,7 @@ export async function initiatePathwayPayment({
           },
         ],
         metadata: {
+          collegeId: student.collegeId || undefined,
           collegeName: student.collegeName?.trim() || undefined,
           branch: student.branch?.trim() || undefined,
           yearOfStudy: student.yearOfStudy?.trim() || undefined,

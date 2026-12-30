@@ -60,7 +60,7 @@ import {
   useRegisterInternshipMutation,
 } from '../store/apiSlice';
 import { logout as logoutAction } from '../store/authSlice';
-import { getUser, getUserPhone, isAuthenticated, logout } from '../utils/auth';
+import { getToken, getUser, getUserPhone, isAuthenticated, logout } from '../utils/auth';
 import { cn } from '../lib/utils';
 
 const internshipFormSchema = z
@@ -72,6 +72,7 @@ const internshipFormSchema = z
       .max(150, 'Name must be 150 characters or fewer.'),
     collegeId: z.string().min(1, 'Please select your college or choose Other.'),
     customCollegeName: z.string().trim().max(150, 'College name must be 150 characters or fewer.').optional(),
+    collegeAccessCode: z.string().trim().max(64).optional(),
     programId: z.string().min(1, 'Please select your course.'),
     customProgramName: z.string().trim().max(150, 'Course name must be 150 characters or fewer.').optional(),
     streamId: z.string().optional(),
@@ -152,6 +153,11 @@ export default function InternshipPage() {
   const [awaitingPostAuthSync, setAwaitingPostAuthSync] = useState<boolean>(false);
 
   const hasHydratedRef = useRef<boolean>(false);
+  const lastAuthSnapshotRef = useRef<{ authed: boolean; phone: string; token: string | null }>({
+    authed: isAuthenticated(),
+    phone: (getUserPhone() || '').replace(/\D/g, '').slice(-10),
+    token: getToken(),
+  });
 
   const form = useForm<InternshipFormValues>({
     resolver: zodResolver(internshipFormSchema),
@@ -160,6 +166,7 @@ export default function InternshipPage() {
       studentName: '',
       collegeId: '',
       customCollegeName: '',
+      collegeAccessCode: '',
       programId: '',
       customProgramName: '',
       streamId: '',
@@ -183,8 +190,32 @@ export default function InternshipPage() {
   }, []);
 
   useEffect(() => {
-    const syncAuth = () => {
+    const AUTH_STORAGE_KEYS = new Set([
+      'unisole-seo:token',
+      'token',
+      'unisole-seo:user',
+      'user',
+      'userPhone',
+    ]);
+    const syncAuth = (ev?: Event) => {
+      if (ev && 'key' in ev) {
+        const key = (ev as StorageEvent).key;
+        if (key !== null && !AUTH_STORAGE_KEYS.has(key)) {
+          return;
+        }
+      }
       const nextAuthed = isAuthenticated();
+      const nextPhone = (getUserPhone() || '').replace(/\D/g, '').slice(-10);
+      const nextToken = getToken();
+      const prev = lastAuthSnapshotRef.current;
+      if (
+        nextAuthed === prev.authed &&
+        nextPhone === prev.phone &&
+        nextToken === prev.token
+      ) {
+        return;
+      }
+      lastAuthSnapshotRef.current = { authed: nextAuthed, phone: nextPhone, token: nextToken };
       dispatch(apiSlice.util.resetApiState());
       hasHydratedRef.current = false;
       setIsEditing(false);
@@ -268,7 +299,35 @@ export default function InternshipPage() {
 
   const colleges = optionsData?.colleges ?? [];
   const programs = optionsData?.programs ?? [];
-  const internshipCourses = optionsData?.internshipCourses ?? [];
+  const rawInternshipCourses = optionsData?.internshipCourses ?? [];
+  const collegePricingOverrides = optionsData?.collegePricingOverrides ?? [];
+  const watchedCollegeIdForPricing = form.watch('collegeId');
+  const effectiveCollegeIdForPricing =
+    watchedCollegeIdForPricing || myRegData?.registration?.collegeId || '';
+  const internshipCourses = useMemo(() => {
+    if (!effectiveCollegeIdForPricing || !collegePricingOverrides.length) {
+      return rawInternshipCourses;
+    }
+    const matchingRules = collegePricingOverrides.filter(
+      (r) => r.collegeId === effectiveCollegeIdForPricing
+    );
+    if (!matchingRules.length) return rawInternshipCourses;
+    const globalRule = matchingRules.find((r) => !r.itemId) || null;
+    return rawInternshipCourses.map((course) => {
+      const specificRule = matchingRules.find((r) => r.itemId === course.pathwayId) || null;
+      const rule = specificRule || globalRule;
+      if (!rule) return course;
+      return {
+        ...course,
+        pricePaise: rule.pricePaise,
+        basePaise: rule.basePaise,
+        gstPaise: rule.gstPaise,
+        gstRate: rule.gstRate,
+        collegeOverrideLabel: rule.label || 'College Partner Rate',
+        originalPricePaise: course.pricePaise,
+      };
+    });
+  }, [rawInternshipCourses, collegePricingOverrides, effectiveCollegeIdForPricing]);
   const yearOptions = (
     optionsData?.yearOptions ?? [
       { value: 1, label: '1st Year' },
@@ -296,6 +355,7 @@ export default function InternshipPage() {
       studentName: isPlaceholderName ? '' : rawPrefillName,
       collegeId: '',
       customCollegeName: '',
+      collegeAccessCode: '',
       programId: '',
       customProgramName: '',
       streamId: '',
@@ -548,9 +608,60 @@ export default function InternshipPage() {
     return internshipCourses.find((c) => c.pathwayId === existingReg.selectedPathwayId) || null;
   }, [internshipCourses, existingReg]);
 
-  const basePaise = selectedReviewCourse?.basePaise ?? 83729;
-  const gstPaise = selectedReviewCourse?.gstPaise ?? 15071;
-  const totalPaise = selectedReviewCourse?.pricePaise ?? 98800;
+  const activeCollegeId = existingReg?.collegeId || watchedCollegeId || '';
+  const activeCollegeName = existingReg?.collegeName || selectedCollege?.name || '';
+  const activeCollegeOverride = useMemo(() => {
+    const overrides = (optionsData as any)?.collegePricingOverrides || [];
+    if (!Array.isArray(overrides) || !activeCollegeId) return null;
+    return (
+      overrides.find(
+        (ov: any) =>
+          ov.collegeId === activeCollegeId &&
+          (!ov.itemId || ov.itemId === existingReg?.selectedPathwayId)
+      ) || null
+    );
+  }, [optionsData, activeCollegeId, existingReg?.selectedPathwayId]);
+
+  const isKotsheraCollege = useMemo(() => {
+    const id = String(activeCollegeId || '').toLowerCase();
+    const name = String(activeCollegeName || '').toLowerCase();
+    return (
+      id === 'clg_1788090533427_4l5ig' ||
+      name.includes('kotshera') ||
+      name.includes('chaura maidan')
+    );
+  }, [activeCollegeId, activeCollegeName]);
+
+  const isStagingHost =
+    typeof window !== 'undefined' && window.location.hostname.includes('stg');
+  const isKotsheraStagingTest = isStagingHost && isKotsheraCollege;
+
+  const standardTotalPaise =
+    isKotsheraCollege || activeCollegeOverride
+      ? Math.max(selectedReviewCourse?.pricePaise ?? 98800, 98800)
+      : selectedReviewCourse?.pricePaise ?? 98800;
+  const basePaise = isKotsheraStagingTest
+    ? 932
+    : activeCollegeOverride
+    ? activeCollegeOverride.basePaise
+    : isKotsheraCollege
+    ? 67797
+    : selectedReviewCourse?.basePaise ?? 83729;
+  const gstPaise = isKotsheraStagingTest
+    ? 168
+    : activeCollegeOverride
+    ? activeCollegeOverride.gstPaise
+    : isKotsheraCollege
+    ? 12203
+    : selectedReviewCourse?.gstPaise ?? 15071;
+  const totalPaise = isKotsheraStagingTest
+    ? 1100
+    : activeCollegeOverride
+    ? activeCollegeOverride.pricePaise
+    : isKotsheraCollege
+    ? 80000
+    : standardTotalPaise;
+  const subsidyPaise = Math.max(0, standardTotalPaise - totalPaise);
 
   const handleSignOut = () => {
     logout();
@@ -568,6 +679,7 @@ export default function InternshipPage() {
       studentName: '',
       collegeId: '',
       customCollegeName: '',
+      collegeAccessCode: '',
       programId: '',
       customProgramName: '',
       streamId: '',
@@ -631,6 +743,7 @@ export default function InternshipPage() {
         studentName: values.studentName.trim(),
         collegeId: values.collegeId === 'other' ? null : values.collegeId,
         collegeName: values.collegeId === 'other' ? (values.customCollegeName || '').trim() : null,
+        collegeAccessCode: (values.collegeAccessCode || '').trim().toUpperCase() || null,
         programId: resolvedProgramId,
         programName: null,
         streamId: resolvedStreamId,
@@ -703,12 +816,13 @@ export default function InternshipPage() {
       pathway: {
         id: existingReg.selectedPathwayId,
         title: pathwayTitle,
-        price: priceRupees,
+        price: Math.round(totalPaise / 100),
         duration: course?.duration || '120 Hours (8–10 Weeks)',
       },
       student: {
         name: myRegData?.prefill?.name || 'Student',
         phone: myRegData?.prefill?.phone || '',
+        collegeId: existingReg.collegeId || undefined,
         collegeName: existingReg.collegeName,
         branch: existingReg.streamName || existingReg.programName,
         yearOfStudy: yearLabel(existingReg.yearOfStudy),
@@ -1095,7 +1209,7 @@ export default function InternshipPage() {
                 <div className="py-3 flex items-baseline justify-between gap-4">
                   <dt className="text-muted-foreground shrink-0">Program fee</dt>
                   <dd className="font-medium text-right text-zinc-900 dark:text-zinc-100 tabular-nums">
-                    ₹988.00
+                    {formatRupees(totalPaise)}
                   </dd>
                 </div>
               </dl>
@@ -1229,14 +1343,38 @@ export default function InternshipPage() {
 
               {/* Price Summary */}
               <div className="space-y-2 text-sm tabular-nums">
+                {subsidyPaise > 0 && (
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>Standard program fee</span>
+                    <span className="line-through">{formatRupees(standardTotalPaise, 0)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span>Program fee (all-inclusive)</span>
                   <span>{formatRupees(totalPaise)}</span>
                 </div>
+                {subsidyPaise > 0 && (
+                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/60 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300 space-y-0.5">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>College / Organization Support</span>
+                      <span>−{formatRupees(subsidyPaise, 0)}</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-700/90 dark:text-emerald-300/80">
+                      {formatRupees(subsidyPaise, 0)} is borne by your college / organization.
+                    </p>
+                  </div>
+                )}
                 <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between font-semibold text-base text-zinc-900 dark:text-zinc-50">
                   <span>Total</span>
-                  <span>{formatRupees(totalPaise)}</span>
+                  <span>{formatRupees(totalPaise, totalPaise % 100 === 0 ? 0 : 2)}</span>
                 </div>
+              </div>
+
+              <div className="rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800 px-3.5 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 flex items-center justify-between gap-2">
+                <span>Payee</span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  You are paying to Unisole Skill AI Labs
+                </span>
               </div>
 
               <button
@@ -1476,6 +1614,36 @@ export default function InternshipPage() {
                         )}
                       />
                     )}
+
+                    {(watchedCollegeId === 'clg_1788090533427_4l5ig' ||
+                      (selectedCollege?.name || '').toLowerCase().includes('kotshera') ||
+                      (selectedCollege?.name || '').toLowerCase().includes('chaura maidan') ||
+                      (form.watch('customCollegeName') || '').toLowerCase().includes('kotshera')) && (
+                      <FormField
+                        control={form.control}
+                        name="collegeAccessCode"
+                        render={({ field }) => (
+                          <FormItem className="animate-in fade-in duration-150 motion-reduce:animate-none rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5 space-y-1.5">
+                            <FormLabel className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+                              Kotshera College Access Code *
+                            </FormLabel>
+                            <FormControl>
+                              <input
+                                type="text"
+                                placeholder="Enter access code from your college"
+                                data-testid="kotshera-access-code-input"
+                                className="w-full min-h-[44px] h-11 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm uppercase tracking-wider font-mono text-[var(--int-text)] placeholder:normal-case placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
+                                {...field}
+                              />
+                            </FormControl>
+                            <p className="text-[11px] text-emerald-700 dark:text-emerald-300/80">
+                              Required to verify Kotshera College students for ₹188 college/organization support &amp; subsidized fee.
+                            </p>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                   </div>
 
                   {/* University Roll Number */}
@@ -1627,7 +1795,7 @@ export default function InternshipPage() {
                                 Internship Topic
                               </FormLabel>
                               <span className="text-xs text-muted-foreground tabular-nums">
-                                ₹988 all-inclusive
+                                {heroPriceDisplay} all-inclusive
                               </span>
                             </div>
                             <Popover open={topicOpen} onOpenChange={setTopicOpen}>
