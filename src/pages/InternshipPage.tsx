@@ -622,15 +622,38 @@ export default function InternshipPage() {
     );
   }, [optionsData, activeCollegeId, existingReg?.selectedPathwayId]);
 
-  const isKotsheraCollege = useMemo(() => {
-    const id = String(activeCollegeId || '').toLowerCase();
-    const name = String(activeCollegeName || '').toLowerCase();
-    return (
+  const getPartnerCollegeType = (
+    collegeId?: string | null,
+    collegeName?: string | null
+  ): 'kotshera' | 'dharampur_mandi' | null => {
+    const id = String(collegeId || '').trim().toLowerCase();
+    const name = String(collegeName || '').trim().toLowerCase();
+    if (
       id === 'clg_1788090533427_4l5ig' ||
       name.includes('kotshera') ||
       name.includes('chaura maidan')
-    );
+    ) {
+      return 'kotshera';
+    }
+    if (
+      name.includes('sarvepalli') ||
+      name.includes('radhakrishnan') ||
+      name.includes('175040') ||
+      (name.includes('dharampur') && name.includes('mandi'))
+    ) {
+      return 'dharampur_mandi';
+    }
+    return null;
+  };
+
+  const isKotsheraCollege = useMemo(() => {
+    return getPartnerCollegeType(activeCollegeId, activeCollegeName) !== null;
   }, [activeCollegeId, activeCollegeName]);
+
+  const formPartnerCollege = getPartnerCollegeType(
+    watchedCollegeId,
+    watchedCollegeId === 'other' ? form.watch('customCollegeName') : selectedCollege?.name
+  );
 
   const isStagingHost =
     typeof window !== 'undefined' && window.location.hostname.includes('stg');
@@ -1615,17 +1638,16 @@ export default function InternshipPage() {
                       />
                     )}
 
-                    {(watchedCollegeId === 'clg_1788090533427_4l5ig' ||
-                      (selectedCollege?.name || '').toLowerCase().includes('kotshera') ||
-                      (selectedCollege?.name || '').toLowerCase().includes('chaura maidan') ||
-                      (form.watch('customCollegeName') || '').toLowerCase().includes('kotshera')) && (
+                    {formPartnerCollege && (
                       <FormField
                         control={form.control}
                         name="collegeAccessCode"
                         render={({ field }) => (
                           <FormItem className="animate-in fade-in duration-150 motion-reduce:animate-none rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5 space-y-1.5">
                             <FormLabel className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-                              Kotshera College Access Code *
+                              {formPartnerCollege === 'kotshera'
+                                ? 'Kotshera College Access Code *'
+                                : 'College Access Code *'}
                             </FormLabel>
                             <FormControl>
                               <input
@@ -1637,7 +1659,11 @@ export default function InternshipPage() {
                               />
                             </FormControl>
                             <p className="text-[11px] text-emerald-700 dark:text-emerald-300/80">
-                              Required to verify Kotshera College students for ₹188 college/organization support &amp; subsidized fee.
+                              Required to verify{' '}
+                              {formPartnerCollege === 'kotshera'
+                                ? 'Kotshera College'
+                                : 'Dr. Sarvepalli Radhakrishnan GDC Dharampur (Mandi)'}{' '}
+                              students for ₹188 college/organization support &amp; subsidized fee.
                             </p>
                             <FormMessage />
                           </FormItem>
