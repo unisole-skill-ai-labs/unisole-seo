@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { logout, isAuthenticated, getToken } from '../utils/auth';
-import { openLmsWithSso } from '../utils/sso';
+import { openLmsWithSso, resolveLmsTarget } from '../utils/sso';
 import { useGetMeQuery, useGetOrdersQuery, useGetMyDuesQuery } from '../store/apiSlice';
 import { initiatePayDueOrder } from '../utils/pathwayPayment';
 import { User, Phone, Mail, Shield, LogOut, ArrowRight, BookOpen, Clock, CheckCircle2, ChevronRight, GraduationCap, AlertCircle } from 'lucide-react';
@@ -285,7 +285,9 @@ export default function ProfilePage() {
                             const pathwayId = rawPathwayId === 'course1' ? 'cs-agentic' : rawPathwayId;
                             setSsoLoadingId(order.id || idx);
                             setToastMessage(null);
-                            const result = await openLmsWithSso(`/learn/${pathwayId}`);
+                            const target = resolveLmsTarget(pathwayId, primaryItem, order);
+                            const nextPath = target === 'v2' ? '/student' : `/learn/${pathwayId}`;
+                            const result = await openLmsWithSso(nextPath, target);
                             if (!result.success) {
                               setToastMessage({
                                 message: result.error || 'Failed to start learning session. Redirecting to login...',
