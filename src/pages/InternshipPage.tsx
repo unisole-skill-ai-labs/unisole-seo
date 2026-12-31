@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import MobileOtpAuth from '../components/MobileOtpAuth';
 import { initiatePathwayPayment, reconcilePendingPayment } from '../utils/pathwayPayment';
-import { getLmsUrl, openLmsWithSso } from '../utils/sso';
+import { getLmsUrl, getLmsV2Url, openLmsWithSso, resolveLmsTarget } from '../utils/sso';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
 import {
   Accordion,
@@ -882,14 +882,19 @@ export default function InternshipPage() {
 
   const handleOpenPortal = async () => {
     setIsRedirectingLms(true);
+    const pathwayId = existingReg?.selectedPathwayId || null;
+    const target = resolveLmsTarget(pathwayId);
     trackEvent('open_lms_portal_clicked', {
-      pathwayId: existingReg?.selectedPathwayId || null,
+      pathwayId,
+      lmsTarget: target,
     });
     try {
-      const res = await openLmsWithSso('/dashboard');
+      const nextPath = target === 'v2' ? '/student' : '/dashboard';
+      const res = await openLmsWithSso(nextPath, target);
       if (!res.success) {
         toast.error(res.error || 'Could not open Learning Portal automatically.');
-        window.open(res.fallbackUrl || `${getLmsUrl()}/dashboard`, '_blank', 'noopener,noreferrer');
+        const base = target === 'v2' ? getLmsV2Url() : getLmsUrl();
+        window.open(res.fallbackUrl || `${base}${nextPath}`, '_blank', 'noopener,noreferrer');
       }
     } finally {
       setIsRedirectingLms(false);
