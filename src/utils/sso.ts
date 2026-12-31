@@ -63,7 +63,7 @@ export function resolveLmsTarget(
     if (explicit === 'v1') return 'v1';
   }
   const id = String(pathwayId || '').trim().toLowerCase();
-  if (id.startsWith('crs_int_')) {
+  if (id.startsWith('crs_int_') || id.startsWith('pwy_int_')) {
     return 'v2';
   }
   return 'v1';
