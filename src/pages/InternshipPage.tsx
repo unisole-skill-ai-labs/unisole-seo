@@ -289,6 +289,7 @@ export default function InternshipPage() {
       { key: 'opt_ba', label: 'BA – Arts & Humanities', programId: 'prg_ba', fixedStreamId: null as string | null },
       { key: 'opt_bcom_bba', label: 'B.Com / BBA – Commerce & Management', programId: 'prg_bcom', fixedStreamId: null as string | null },
       { key: 'opt_bca', label: 'BCA – Computer Applications & Computer Science', programId: 'prg_bca', fixedStreamId: null as string | null },
+      { key: 'opt_bsc_cs', label: 'B.Sc. Computer Science', programId: 'prg_bsc', fixedStreamId: 'str_bsc_cs' as string | null },
       { key: 'opt_bsc_pcm', label: 'B.Sc. – Physics / Mathematics / Chemistry', programId: 'prg_bsc', fixedStreamId: null as string | null },
       { key: 'opt_bsc_med', label: 'B.Sc. Medical – Botany / Zoology', programId: 'prg_bsc', fixedStreamId: 'str_bsc_med' as string | null },
       { key: 'opt_biotech', label: 'Biotechnology', programId: 'prg_bsc', fixedStreamId: 'str_bsc_biotech' as string | null },
@@ -371,6 +372,7 @@ export default function InternshipPage() {
       if (progId === 'prg_bcom' || progId === 'prg_bba') return 'opt_bcom_bba';
       if (progId === 'prg_bca') return 'opt_bca';
       if (progId === 'prg_bsc') {
+        if (strId === 'str_bsc_cs') return 'opt_bsc_cs';
         if (strId === 'str_bsc_med') return 'opt_bsc_med';
         if (strId === 'str_bsc_biotech') return 'opt_biotech';
         return 'opt_bsc_pcm';
@@ -526,7 +528,7 @@ export default function InternshipPage() {
     if (watchedProgramId === 'opt_bcom_bba') {
       return internshipCourses.filter((c) => c.streamGroup === 'COMMERCE');
     }
-    if (watchedProgramId === 'opt_bca') {
+    if (watchedProgramId === 'opt_bca' || watchedProgramId === 'opt_bsc_cs') {
       return internshipCourses.filter((c) => c.streamGroup === 'CS_IT');
     }
     if (watchedProgramId === 'opt_bsc_med') {
@@ -560,6 +562,7 @@ export default function InternshipPage() {
     return (
       watchedProgramId === 'opt_bcom_bba' ||
       watchedProgramId === 'opt_bca' ||
+      watchedProgramId === 'opt_bsc_cs' ||
       (watchedProgramId === 'opt_bsc_pcm' && !!watchedStreamId)
     );
   }, [watchedProgramId, watchedStreamId]);
